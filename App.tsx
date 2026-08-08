@@ -2,11 +2,11 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { DotLottieReact } from "@lottiefiles/dotlottie-react";
 import svgPaths from "./imports/svg-ox7gclqi1v";
 import authorProfile from "./imports/author-profile.png";
-import sparkleAvatar from "./imports/Sparkles Icon Animation-02.lottie?url";
+import sparkleAvatarBase from "./imports/sparkles-avatar-base.json?raw";
 import confettiAnimation from "./imports/Confetti-01.lottie?url";
 import { Button } from './components/ui/button';
-import { Input } from './components/ui/input';
 import { Card } from './components/ui/card';
+import { Input } from './components/ui/input';
 
 interface TutorialStep {
   id: number;
@@ -48,6 +48,7 @@ interface ChatMessage {
   role: 'ai' | 'user';
   content: string;
   blocks?: MessageBlock[];
+  isStreaming?: boolean;
 }
 
 interface GuideMessage {
@@ -61,13 +62,98 @@ interface StepActivity {
   completed: boolean;
 }
 
+type ViewTransitionMode = 'idle' | 'opening' | 'closing';
+
+interface LibraryLesson {
+  id: string;
+  title: string;
+  author: string;
+  summary: string;
+  duration: string;
+  topicLabel: string;
+  tags: string[];
+  featured?: boolean;
+}
+
+function countWords(text: string) {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
+
+function stripHtmlTags(text: string) {
+  return text.replace(/<[^>]+>/g, '');
+}
+
+function takeWords(text: string, wordCount: number) {
+  if (wordCount <= 0) return '';
+  const plainText = stripHtmlTags(text);
+  const words = plainText.trim().split(/\s+/).filter(Boolean);
+  return words.slice(0, wordCount).join(' ');
+}
+
+function getBlockWordCount(block: MessageBlock) {
+  if (block.type === 'divider') return 0;
+  if (block.type === 'paragraph') return countWords(block.text ?? '');
+  return (block.items ?? []).reduce((total, item) => total + countWords(stripHtmlTags(item)), 0);
+}
+
+function buildPartialBlocks(blocks: MessageBlock[], revealedWordCount: number) {
+  let remainingWords = revealedWordCount;
+
+  return blocks.reduce<MessageBlock[]>((partialBlocks, block) => {
+    if (block.type === 'divider') {
+      partialBlocks.push(block);
+      return partialBlocks;
+    }
+
+    if (remainingWords <= 0) {
+      return partialBlocks;
+    }
+
+    if (block.type === 'paragraph') {
+      const text = block.text ?? '';
+      const blockWords = countWords(text);
+      const visibleWords = Math.min(blockWords, remainingWords);
+      const partialText = takeWords(text, visibleWords);
+
+      if (partialText) {
+        partialBlocks.push({ ...block, text: partialText });
+      }
+
+      remainingWords -= visibleWords;
+      return partialBlocks;
+    }
+
+    const partialItems: string[] = [];
+
+    for (const item of block.items ?? []) {
+      if (remainingWords <= 0) break;
+
+      const itemWords = countWords(stripHtmlTags(item));
+      const visibleWords = Math.min(itemWords, remainingWords);
+      const partialItem = takeWords(item, visibleWords);
+
+      if (partialItem) {
+        partialItems.push(partialItem);
+      }
+
+      remainingWords -= visibleWords;
+    }
+
+    if (partialItems.length > 0) {
+      partialBlocks.push({ ...block, items: partialItems });
+    }
+
+    return partialBlocks;
+  }, []);
+}
+
 const tutorialSteps: TutorialStep[] = [
   {
     id: 1,
     title: "Be Specific and Clear",
     instruction: [
-      "Start by comparing a broad request with a more specific one.",
-      "For this step, use the two suggested prompts below. The input field is disabled on purpose so you can focus on the difference in output."
+      "Let’s start with the simplest idea: when your request is vague, the AI fills in the gaps by guessing, and that often leads to less useful responses.",
+      "For this step, use the two suggested prompts below. I turned off the input field on purpose so you can focus on how the replies change."
     ],
     examples: [
       "My team is remote and we want to have an end of year celebration.",
@@ -84,8 +170,8 @@ const tutorialSteps: TutorialStep[] = [
     id: 2,
     title: "Provide Context",
     instruction: [
-      "Now compare a request with missing context against one that names the audience, product, and situation.",
-      "Use both suggested prompts so you can see how context narrows the response."
+      "Let’s add context next. If you do not say who the message is for, what product you mean, or what situation you are talking about, the AI has to make that up.",
+      "Use both suggested prompts and notice what happens when you tell it who the message is for, what the product is, and what situation it should respond to."
     ],
     examples: [
       "Write a launch email.",
@@ -102,8 +188,8 @@ const tutorialSteps: TutorialStep[] = [
     id: 3,
     title: "Define the Format",
     instruction: [
-      "Next, notice how a format request changes the usability of the answer.",
-      "Run both prompts below and compare the unstructured response with the one that asks for a specific format."
+      "Let’s build on that by asking not only for the right information, but also for the format you want it in.",
+      "Run both prompts below and compare the general response with the one that asks for a specific format."
     ],
     examples: [
       "Explain machine learning.",
@@ -120,8 +206,8 @@ const tutorialSteps: TutorialStep[] = [
     id: 4,
     title: "Explore Tone and Style",
     instruction: [
-      "Now the input field is open. Try your own prompt and deliberately ask for a tone or style.",
-      "You can experiment freely here. Use a suggested starter or write your own prompt from scratch."
+      "Now the input field is open. If you have never used AI before, this is the part where you type a request and the AI responds to it.",
+      "Try your own prompt and ask for a tone or style on purpose. Use a suggested starter or write your own and notice how a few words can make the reply sound calmer, warmer, sharper, or more formal."
     ],
     examples: [
       "Rewrite a status update in a calm, executive-ready tone.",
@@ -140,7 +226,7 @@ const tutorialSteps: TutorialStep[] = [
     id: 5,
     title: "Use Examples and Constraints",
     instruction: [
-      "Finish by combining multiple techniques in one prompt: be specific, add context, request a format, and include at least one constraint.",
+      "Let’s put the pieces together. Your prompt should be specific, include context, ask for a format, and add at least one useful constraint so the reply stays focused.",
       "This is another open step. Write your own final prompt and use what you have learned."
     ],
     examples: [
@@ -201,6 +287,64 @@ const initialAchievements: Achievement[] = [
     completed: false,
     viewed: false
   }
+];
+
+const libraryLessons: LibraryLesson[] = [
+  {
+    id: 'intro-to-prompting',
+    title: 'Intro to prompting',
+    author: 'Miranda Mota',
+    summary: 'A guided lesson on writing clearer prompts, refining output, and building stronger prompting habits.',
+    duration: '12 min',
+    topicLabel: 'Prompting basics',
+    tags: ['AI literacy', 'Hands-on'],
+    featured: true,
+  },
+  {
+    id: 'evaluating-ai-output',
+    title: 'Evaluating AI output',
+    author: 'Lena Hart',
+    summary: 'Learn how to spot useful responses, weak assumptions, and what to refine next.',
+    duration: '9 min',
+    topicLabel: 'Evaluation',
+    tags: ['Evaluation', 'Critical thinking'],
+  },
+  {
+    id: 'writing-better-instructions',
+    title: 'Writing better instructions',
+    author: 'Jonah Vale',
+    summary: 'Practice turning vague requests into concrete instructions with stronger constraints.',
+    duration: '11 min',
+    topicLabel: 'Prompt design',
+    tags: ['Prompt design', 'Frameworks'],
+  },
+  {
+    id: 'tone-style-control',
+    title: 'Controlling tone and style',
+    author: 'Priya Sol',
+    summary: 'See how tone requests shape AI responses for different audiences and situations.',
+    duration: '8 min',
+    topicLabel: 'Tone',
+    tags: ['Tone', 'Communication'],
+  },
+  {
+    id: 'using-context-well',
+    title: 'Using context well',
+    author: 'Marco Ellis',
+    summary: 'Add background, audience, and goals so AI can generate more relevant output.',
+    duration: '10 min',
+    topicLabel: 'Context',
+    tags: ['Context', 'Relevance'],
+  },
+  {
+    id: 'structured-output',
+    title: 'Structured output patterns',
+    author: 'Tessa Rowe',
+    summary: 'Request tables, bullets, summaries, and action items in the format you actually need.',
+    duration: '7 min',
+    topicLabel: 'Formatting',
+    tags: ['Formatting', 'Usability'],
+  },
 ];
 
 // Skeleton Components
@@ -313,7 +457,7 @@ interface SpeechBubbleProps {
 
 function useAnchoredPopoverPosition(
   anchorRef: React.RefObject<HTMLElement | null>,
-  options: { width: number; maxWidth: number; topOffset: number; leftOffset?: number; edgePadding?: number; arrowHalfWidth?: number }
+  options: { width: number; maxWidth: number; topOffset: number; leftOffset?: number; edgePadding?: number; arrowHalfWidth?: number; autoWidth?: boolean }
 ) {
   const {
     width: initialWidth,
@@ -322,6 +466,7 @@ function useAnchoredPopoverPosition(
     leftOffset = 0,
     edgePadding = 24,
     arrowHalfWidth = 38.5,
+    autoWidth = false,
   } = options;
   const [position, setPosition] = useState({ left: edgePadding, top: 160, width: initialWidth, arrowLeft: initialWidth / 2 });
 
@@ -331,6 +476,16 @@ function useAnchoredPopoverPosition(
       if (!anchor) return;
 
       const rect = anchor.getBoundingClientRect();
+      if (autoWidth) {
+        setPosition({
+          left: rect.left + rect.width / 2 + leftOffset,
+          top: rect.bottom + topOffset,
+          width: 0,
+          arrowLeft: 0,
+        });
+        return;
+      }
+
       const width = Math.min(maxWidth, window.innerWidth - edgePadding * 2);
       const left = Math.max(
         edgePadding,
@@ -346,7 +501,7 @@ function useAnchoredPopoverPosition(
     updatePosition();
     window.addEventListener('resize', updatePosition);
     return () => window.removeEventListener('resize', updatePosition);
-  }, [anchorRef, initialWidth, maxWidth, topOffset, leftOffset, edgePadding, arrowHalfWidth]);
+  }, [anchorRef, initialWidth, maxWidth, topOffset, leftOffset, edgePadding, arrowHalfWidth, autoWidth]);
 
   return position;
 }
@@ -357,77 +512,89 @@ function NotchedPopoverShell({
   children,
   className = "",
   notchSide = "top",
+  autoWidth = false,
 }: {
   position: { left: number; top: number; width: number; arrowLeft: number };
   zIndex: number;
   children: React.ReactNode;
   className?: string;
   notchSide?: "top" | "bottom";
+  autoWidth?: boolean;
 }) {
   return (
     <div
-      className="pointer-events-none fixed animate-popover-enter"
+      className={`pointer-events-none fixed ${autoWidth ? "w-max" : ""}`}
       style={{
         left: position.left,
         top: position.top,
-        width: position.width,
+        width: autoWidth ? "max-content" : position.width,
         zIndex,
-        transformOrigin: `${position.arrowLeft}px ${notchSide === "top" ? "0px" : "100%"}`
+        transform: autoWidth ? 'translateX(-50%)' : undefined,
       }}
     >
       <div
-        className={`absolute h-[18px] w-[77px] ${notchSide === "top" ? "top-[-10px]" : "bottom-[-10px]"}`}
-        style={{ left: position.arrowLeft - 38.5 }}
+        className="animate-popover-enter"
+        style={{
+          transformOrigin: autoWidth
+            ? `50% ${notchSide === "top" ? "0px" : "100%"}`
+            : `${position.arrowLeft}px ${notchSide === "top" ? "0px" : "100%"}`,
+        }}
       >
-        {notchSide === "top" ? (
-          <svg className="h-full w-full" fill="none" viewBox="0 0 77 18">
-            <path
-              d="M21.7 18L34.1 4.2C36.4 1.7 40.6 1.7 42.9 4.2L55.3 18Z"
-              fill="white"
-            />
-            <path
-              d="M21.7 18L34.1 4.2C36.4 1.7 40.6 1.7 42.9 4.2L55.3 18"
-              stroke="#cfd3df"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1"
-            />
-          </svg>
-        ) : (
-          <svg className="h-full w-full" fill="none" viewBox="0 0 77 18">
-            <path
-              d="M21.7 0L34.1 13.8C36.4 16.3 40.6 16.3 42.9 13.8L55.3 0Z"
-              fill="white"
-            />
-            <path
-              d="M21.7 0L34.1 13.8C36.4 16.3 40.6 16.3 42.9 13.8L55.3 0"
-              stroke="#cfd3df"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1"
-            />
-          </svg>
-        )}
-      </div>
-      <div className={`pointer-events-auto relative rounded-[24px] border border-[#cfd3df] bg-white p-4 shadow-[0_14px_32px_rgba(48,47,42,0.08)] ${className}`}>
-        {children}
+        <div
+          className={`absolute h-[18px] w-[77px] ${notchSide === "top" ? "top-[-10px]" : "bottom-[-10px]"}`}
+          style={autoWidth ? { left: '50%', transform: 'translateX(-50%)' } : { left: position.arrowLeft - 38.5 }}
+        >
+          {notchSide === "top" ? (
+            <svg className="h-full w-full" fill="none" viewBox="0 0 77 18">
+              <path
+                d="M21.7 18L34.1 4.2C36.4 1.7 40.6 1.7 42.9 4.2L55.3 18Z"
+                fill="white"
+              />
+              <path
+                d="M21.7 18L34.1 4.2C36.4 1.7 40.6 1.7 42.9 4.2L55.3 18"
+                stroke="#cfd3df"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1"
+              />
+            </svg>
+          ) : (
+            <svg className="h-full w-full" fill="none" viewBox="0 0 77 18">
+              <path
+                d="M21.7 0L34.1 13.8C36.4 16.3 40.6 16.3 42.9 13.8L55.3 0Z"
+                fill="white"
+              />
+              <path
+                d="M21.7 0L34.1 13.8C36.4 16.3 40.6 16.3 42.9 13.8L55.3 0"
+                stroke="#cfd3df"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1"
+              />
+            </svg>
+          )}
+        </div>
+        <div className={`pointer-events-auto relative rounded-[24px] border border-[#cfd3df] bg-white p-4 shadow-[0_14px_32px_rgba(48,47,42,0.08)] ${autoWidth ? "w-max" : ""} ${className}`}>
+          {children}
+        </div>
       </div>
     </div>
   );
 }
 
 function SpeechBubble({ instruction, onNext, onClose, currentStep, totalSteps, actionLabel, canAdvance, blockedActionLabel, isLoading = false, anchorRef }: SpeechBubbleProps) {
-  const popoverWidth = isLoading ? 104 : 300;
+  const popoverWidth = isLoading ? 0 : 300;
   const resolvedActionLabel = actionLabel ?? (currentStep === 1 ? 'Get Started!' : currentStep < totalSteps ? 'Next' : 'Complete Tutorial');
   const position = useAnchoredPopoverPosition(anchorRef, {
     width: popoverWidth,
     maxWidth: popoverWidth,
     topOffset: 18,
-    leftOffset: isLoading ? -42 + 52 : -42 + 150,
+    leftOffset: isLoading ? 0 : -42 + 150,
+    autoWidth: isLoading,
   });
 
   return (
-    <NotchedPopoverShell position={position} zIndex={140}>
+    <NotchedPopoverShell position={position} zIndex={140} autoWidth={isLoading}>
         {!isLoading && (
           <button 
             onClick={onClose}
@@ -440,9 +607,9 @@ function SpeechBubble({ instruction, onNext, onClose, currentStep, totalSteps, a
         )}
         {isLoading ? (
           <div className="flex items-center gap-3">
-            <div className="skeleton animate-shimmer h-4 w-4 rounded-full" />
-            <div className="skeleton animate-shimmer h-4 w-4 rounded-full" />
-            <div className="skeleton animate-shimmer h-4 w-4 rounded-full" />
+            <div className="h-4 w-4 rounded-full bg-[#e7e8ef] animate-thinking-dot" />
+            <div className="h-4 w-4 rounded-full bg-[#e7e8ef] animate-thinking-dot" style={{ animationDelay: '0.14s' }} />
+            <div className="h-4 w-4 rounded-full bg-[#e7e8ef] animate-thinking-dot" style={{ animationDelay: '0.28s' }} />
           </div>
         ) : (
           <>
@@ -474,14 +641,52 @@ function SpeechBubble({ instruction, onNext, onClose, currentStep, totalSteps, a
 }
 
 function AvatarLogo() {
+  const getAppAccentRgb = () => {
+    if (typeof window === 'undefined') return [142, 34, 167] as const;
+
+    const tokenValue = getComputedStyle(document.documentElement)
+      .getPropertyValue('--app-accent-rgb')
+      .trim();
+
+    const parts = tokenValue
+      .split(/\s+/)
+      .map((value) => Number.parseInt(value, 10))
+      .filter((value) => Number.isFinite(value));
+
+    if (parts.length >= 3) {
+      return [parts[0], parts[1], parts[2]] as const;
+    }
+
+    return [142, 34, 167] as const;
+  };
+
+  const mixTowardWhite = (rgb: readonly [number, number, number], amount: number) =>
+    rgb.map((channel) => Math.round(channel + (255 - channel) * amount)) as [number, number, number];
+
+  const toLottieColor = (rgb: readonly [number, number, number]) =>
+    rgb.map((channel) => Number((channel / 255).toFixed(4)));
+
+  const themedSparkleAvatarData = useMemo(() => {
+    const baseAccent = getAppAccentRgb();
+    const mediumAccent = mixTowardWhite(baseAccent, 0.24);
+    const softAccent = mixTowardWhite(baseAccent, 0.46);
+    const animation = JSON.parse(sparkleAvatarBase);
+
+    animation.layers[0].shapes[0].it[1].c.k = toLottieColor(baseAccent);
+    animation.layers[1].shapes[0].it[1].c.k = toLottieColor(mediumAccent);
+    animation.layers[2].shapes[0].it[1].c.k = toLottieColor(softAccent);
+
+    return JSON.stringify(animation);
+  }, []);
+
   return (
     <div className="relative flex h-full w-full flex-shrink-0 items-center justify-center overflow-hidden rounded-full">
       <DotLottieReact
-        src={sparkleAvatar}
+        data={themedSparkleAvatarData}
         autoplay
         loop
         speed={0.5}
-        className="pointer-events-none relative z-[1] h-full w-full scale-[0.72] app-accent-filter"
+        className="pointer-events-none relative z-[1] h-full w-full scale-[0.72]"
         renderConfig={{ autoResize: true, devicePixelRatio: 2 }}
         layout={{ fit: "cover", align: [0.5, 0.5] }}
       />
@@ -491,17 +696,72 @@ function AvatarLogo() {
 
 interface ConversationProps {
   messages: ChatMessage[];
+  scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   inputFieldRef: React.RefObject<HTMLDivElement>;
   suggestedExamples: string[];
   onExampleClick: (example: string) => void;
   dismissedPrompts: Set<string>;
   isAwaitingResponse: boolean;
   areSuggestionsDisabled: boolean;
+  autoScrollEnabled: boolean;
+  autoScrollActivityRef: React.RefObject<boolean>;
+  onGenerationVisibilityChange: (isVisible: boolean) => void;
 }
 
-function Conversation({ messages, inputFieldRef, suggestedExamples, onExampleClick, dismissedPrompts, isAwaitingResponse, areSuggestionsDisabled }: ConversationProps) {
+function Conversation({
+  messages,
+  scrollContainerRef,
+  inputFieldRef,
+  suggestedExamples,
+  onExampleClick,
+  dismissedPrompts,
+  isAwaitingResponse,
+  areSuggestionsDisabled,
+  autoScrollEnabled,
+  autoScrollActivityRef,
+  onGenerationVisibilityChange,
+}: ConversationProps) {
+  const getAppAccentRgb = () => {
+    if (typeof window === 'undefined') {
+      return [142, 34, 167] as const;
+    }
+
+    const tokenValue = getComputedStyle(document.documentElement)
+      .getPropertyValue('--app-accent-rgb')
+      .trim();
+
+    const parts = tokenValue
+      .split(/\s+/)
+      .map((value) => Number.parseInt(value, 10))
+      .filter((value) => Number.isFinite(value));
+
+    if (parts.length >= 3) {
+      return [parts[0], parts[1], parts[2]] as const;
+    }
+
+    return [142, 34, 167] as const;
+  };
+
+  const mixTowardWhite = (rgb: readonly [number, number, number], amount: number) =>
+    rgb.map((channel) => Math.round(channel + (255 - channel) * amount)) as [number, number, number];
+
+  const toLottieColor = (rgb: readonly [number, number, number]) =>
+    rgb.map((channel) => Number((channel / 255).toFixed(4)));
+
+  const themedSparkleLoadingData = useMemo(() => {
+    const baseAccent = getAppAccentRgb();
+    const mediumAccent = mixTowardWhite(baseAccent, 0.24);
+    const softAccent = mixTowardWhite(baseAccent, 0.46);
+    const animation = JSON.parse(sparkleAvatarBase);
+
+    animation.layers[0].shapes[0].it[1].c.k = toLottieColor(baseAccent);
+    animation.layers[1].shapes[0].it[1].c.k = toLottieColor(mediumAccent);
+    animation.layers[2].shapes[0].it[1].c.k = toLottieColor(softAccent);
+
+    return JSON.stringify(animation);
+  }, []);
+
   const revealClearance = 72;
-  const [messageOpacities, setMessageOpacities] = useState<number[]>([]);
   const messageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const suggestionsRef = useRef<HTMLDivElement | null>(null);
   const loadingPlaceholderRef = useRef<HTMLDivElement | null>(null);
@@ -511,44 +771,68 @@ function Conversation({ messages, inputFieldRef, suggestedExamples, onExampleCli
   );
   const suggestionsKey = useMemo(() => visibleExamples.join("||"), [visibleExamples]);
   const lastMessage = messages[messages.length - 1];
+  const markProgrammaticScroll = () => {
+    autoScrollActivityRef.current = true;
+    window.setTimeout(() => {
+      autoScrollActivityRef.current = false;
+    }, 140);
+  };
 
   useEffect(() => {
-    const updateOpacities = () => {
-      if (!inputFieldRef.current) return;
-      
-      const inputFieldRect = inputFieldRef.current.getBoundingClientRect();
-      const inputFieldTop = inputFieldRect.top;
-      
-      const newOpacities = messageRefs.current.map((messageEl) => {
-        if (!messageEl) return 1;
-        
-        const messageRect = messageEl.getBoundingClientRect();
-        const messageBottom = messageRect.bottom;
-        
-        // If message is below the input field, reduce opacity
-        return messageBottom > inputFieldTop ? 0.3 : 1;
-      });
-      
-      setMessageOpacities(newOpacities);
-    };
+    const activeGenerationEl =
+      lastMessage?.isStreaming
+        ? messageRefs.current[messages.length - 1]
+        : isAwaitingResponse
+          ? loadingPlaceholderRef.current
+          : null;
+    const inputEl = inputFieldRef.current;
 
-    updateOpacities();
-    
-    const handleScroll = () => {
-      updateOpacities();
-    };
-
-    const scrollContainer = document.querySelector('[data-scroll-container]');
-    if (scrollContainer) {
-      scrollContainer.addEventListener('scroll', handleScroll);
-      return () => scrollContainer.removeEventListener('scroll', handleScroll);
+    if (!activeGenerationEl || !inputEl) {
+      onGenerationVisibilityChange(false);
+      return;
     }
-  }, [messages, inputFieldRef]);
+
+    const updateGenerationVisibility = () => {
+      const activeRect = activeGenerationEl.getBoundingClientRect();
+      const inputRect = inputEl.getBoundingClientRect();
+      const isVisible =
+        activeRect.bottom > 0 &&
+        activeRect.top < inputRect.top - 16 &&
+        activeRect.bottom <= inputRect.top - 16;
+
+      onGenerationVisibilityChange(isVisible);
+    };
+
+    updateGenerationVisibility();
+
+    const scrollContainer = scrollContainerRef.current;
+    if (scrollContainer) {
+      scrollContainer.addEventListener('scroll', updateGenerationVisibility, { passive: true });
+    }
+
+    window.addEventListener('resize', updateGenerationVisibility);
+
+    return () => {
+      if (scrollContainer) {
+        scrollContainer.removeEventListener('scroll', updateGenerationVisibility);
+      }
+      window.removeEventListener('resize', updateGenerationVisibility);
+    };
+  }, [
+    inputFieldRef,
+    isAwaitingResponse,
+    lastMessage?.blocks,
+    lastMessage?.id,
+    lastMessage?.isStreaming,
+    messages.length,
+    onGenerationVisibilityChange,
+    scrollContainerRef,
+  ]);
 
   useEffect(() => {
-    if (visibleExamples.length === 0 || lastMessage?.role !== 'ai') return;
+    if (!autoScrollEnabled || visibleExamples.length === 0 || lastMessage?.role !== 'ai') return;
 
-    const scrollContainer = document.querySelector('[data-scroll-container]') as HTMLDivElement | null;
+    const scrollContainer = scrollContainerRef.current;
     const suggestionsEl = suggestionsRef.current;
     const inputEl = inputFieldRef.current;
     if (!scrollContainer || !suggestionsEl || !inputEl) return;
@@ -560,18 +844,19 @@ function Conversation({ messages, inputFieldRef, suggestedExamples, onExampleCli
       const overlap = suggestionsRect.bottom - desiredBottom;
 
       if (overlap > 0) {
+        markProgrammaticScroll();
         scrollContainer.scrollBy({ top: overlap, behavior: 'smooth' });
       }
     };
 
     const timer = window.setTimeout(revealSuggestions, 80);
     return () => window.clearTimeout(timer);
-  }, [suggestionsKey, lastMessage?.id, inputFieldRef, visibleExamples.length]);
+  }, [autoScrollEnabled, suggestionsKey, lastMessage?.id, inputFieldRef, scrollContainerRef, visibleExamples.length]);
 
   useEffect(() => {
-    if (!isAwaitingResponse) return;
+    if (!autoScrollEnabled || !isAwaitingResponse) return;
 
-    const scrollContainer = document.querySelector('[data-scroll-container]') as HTMLDivElement | null;
+    const scrollContainer = scrollContainerRef.current;
     const loadingEl = loadingPlaceholderRef.current;
     const inputEl = inputFieldRef.current;
     if (!scrollContainer || !loadingEl || !inputEl) return;
@@ -583,13 +868,38 @@ function Conversation({ messages, inputFieldRef, suggestedExamples, onExampleCli
       const overlap = loadingRect.bottom - desiredBottom;
 
       if (overlap > 0) {
+        markProgrammaticScroll();
         scrollContainer.scrollBy({ top: overlap, behavior: 'smooth' });
       }
     };
 
     const timer = window.setTimeout(revealLoadingPlaceholder, 80);
     return () => window.clearTimeout(timer);
-  }, [isAwaitingResponse, inputFieldRef, lastMessage?.id]);
+  }, [autoScrollEnabled, isAwaitingResponse, inputFieldRef, lastMessage?.id, scrollContainerRef]);
+
+  useEffect(() => {
+    if (!autoScrollEnabled || !lastMessage?.isStreaming) return;
+
+    const scrollContainer = scrollContainerRef.current;
+    const streamingMessageEl = messageRefs.current[messages.length - 1];
+    const inputEl = inputFieldRef.current;
+    if (!scrollContainer || !streamingMessageEl || !inputEl) return;
+
+    const revealStreamingMessage = () => {
+      const messageRect = streamingMessageEl.getBoundingClientRect();
+      const inputRect = inputEl.getBoundingClientRect();
+      const desiredBottom = inputRect.top - revealClearance;
+      const overlap = messageRect.bottom - desiredBottom;
+
+      if (overlap > 0) {
+        markProgrammaticScroll();
+        scrollContainer.scrollBy({ top: overlap, behavior: 'auto' });
+      }
+    };
+
+    const frameId = window.requestAnimationFrame(revealStreamingMessage);
+    return () => window.cancelAnimationFrame(frameId);
+  }, [autoScrollEnabled, lastMessage?.blocks, lastMessage?.id, lastMessage?.isStreaming, messages.length, inputFieldRef, scrollContainerRef]);
 
   return (
     <div className="flex min-h-[calc(100vh-250px)] flex-col pb-8 pt-12">
@@ -619,7 +929,6 @@ function Conversation({ messages, inputFieldRef, suggestedExamples, onExampleCli
                   key={message.id} 
                   ref={(el) => messageRefs.current[index] = el}
                   className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'} transition-opacity duration-200`}
-                  style={{ opacity: messageOpacities[index] || 1 }}
                 >
                   {message.role === 'user' ? (
                     <div className="app-accent-bg max-w-[62%] rounded-[16px] px-4 py-4 text-white">
@@ -647,7 +956,13 @@ function Conversation({ messages, inputFieldRef, suggestedExamples, onExampleCli
                         if (block.type === 'numbered-list') {
                           return (
                             <ol key={blockIndex} className="mb-6 list-decimal space-y-4 pl-10 text-[17px] leading-[1.42]">
-                              {block.items?.map((item) => <li key={item} className="[&>strong]:font-semibold" dangerouslySetInnerHTML={{ __html: item }} />)}
+                              {block.items?.map((item) =>
+                                message.isStreaming ? (
+                                  <li key={item}>{item}</li>
+                                ) : (
+                                  <li key={item} className="[&>strong]:font-semibold" dangerouslySetInnerHTML={{ __html: item }} />
+                                )
+                              )}
                             </ol>
                           );
                         }
@@ -664,7 +979,7 @@ function Conversation({ messages, inputFieldRef, suggestedExamples, onExampleCli
               );
             })()
           ))}
-          {visibleExamples.length > 0 && lastMessage?.role === 'ai' && (
+          {visibleExamples.length > 0 && lastMessage?.role === 'ai' && !lastMessage?.isStreaming && (
             <div ref={suggestionsRef} className="mt-[-16px] scroll-mb-[260px] pl-2">
               <div className="flex flex-wrap gap-3">
                 {visibleExamples.map((example, index) => (
@@ -687,8 +1002,19 @@ function Conversation({ messages, inputFieldRef, suggestedExamples, onExampleCli
           )}
           {isAwaitingResponse && (
             <div ref={loadingPlaceholderRef} className="scroll-mb-[260px] pl-2 pt-6">
-              <div className="max-w-[88%]">
-                <div className="space-y-3">
+              <div className="flex max-w-[88%] items-center gap-4">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center">
+                  <DotLottieReact
+                    data={themedSparkleLoadingData}
+                    autoplay
+                    loop
+                    speed={0.5}
+                    className="pointer-events-none h-8 w-8 scale-[0.84]"
+                    renderConfig={{ autoResize: true, devicePixelRatio: 2 }}
+                    layout={{ fit: "cover", align: [0.5, 0.5] }}
+                  />
+                </div>
+                <div className="min-w-0 flex-1 space-y-3">
                   <div className="skeleton animate-shimmer h-4 w-[min(100%,520px)] rounded-full" />
                   <div className="skeleton animate-shimmer h-4 w-[min(100%,360px)] rounded-full" />
                 </div>
@@ -930,6 +1256,352 @@ function AchievementToast({ achievement, onComplete }: AchievementToastProps) {
         <p className="text-[16px] font-medium tracking-[-0.02em] text-[#1f2519]">
           {achievement.title}
         </p>
+      </div>
+    </div>
+  );
+}
+
+function LibraryHeader({ className = "" }: { className?: string }) {
+  const widgetClassName =
+    "flex h-12 w-12 items-center justify-center rounded-full border border-[#d7dce7] bg-white/92 text-[#4f5562] shadow-[0_10px_22px_rgba(48,47,42,0.06)] transition-colors hover:bg-[#f4f5f9]";
+
+  return (
+    <div className={`fixed inset-x-0 top-0 z-[120] px-10 pt-7 ${className}`}>
+      <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-8">
+        <div className="min-w-fit text-[38px] font-semibold tracking-[-0.08em] text-[#d11f1f]">
+          O&apos;REILLY
+        </div>
+        <div className="flex min-w-0 flex-1 items-center justify-center">
+          <div className="flex w-full max-w-[840px] items-center gap-4 rounded-full border border-[#cfd3df] bg-white/94 px-5 py-3 shadow-[0_12px_28px_rgba(48,47,42,0.06)]">
+            <svg className="h-6 w-6 shrink-0 text-[#7a8190]" fill="none" viewBox="0 0 24 24">
+              <path
+                d="M15.5 14H14.71L14.43 13.73C15.41 12.59 16 11.11 16 9.5C16 5.91 13.09 3 9.5 3C5.91 3 3 5.91 3 9.5C3 13.09 5.91 16 9.5 16C11.11 16 12.59 15.41 13.73 14.43L14 14.71V15.5L19 20.49L20.49 19L15.5 14ZM9.5 14C7.01 14 5 11.99 5 9.5C5 7.01 7.01 5 9.5 5C11.99 5 14 7.01 14 9.5C14 11.99 11.99 14 9.5 14Z"
+                fill="currentColor"
+              />
+            </svg>
+            <span className="truncate text-[16px] font-medium tracking-[-0.02em] text-[#b3bac6]">
+              Get answers, discover content, etc...
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <button type="button" className={widgetClassName}>
+            <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24">
+              <path
+                d="M19.14 12.94C19.18 12.64 19.2 12.33 19.2 12C19.2 11.67 19.18 11.36 19.13 11.06L21.19 9.45C21.37 9.31 21.42 9.05 21.31 8.84L19.36 5.46C19.24 5.25 18.99 5.17 18.77 5.25L16.34 6.23C15.84 5.85 15.31 5.53 14.72 5.29L14.36 2.7C14.33 2.46 14.12 2.28 13.88 2.28H10.02C9.78 2.28 9.57 2.46 9.54 2.7L9.18 5.29C8.59 5.53 8.06 5.85 7.56 6.23L5.13 5.25C4.91 5.17 4.66 5.25 4.54 5.46L2.59 8.84C2.47 9.05 2.53 9.31 2.71 9.45L4.77 11.06C4.72 11.36 4.7 11.68 4.7 12C4.7 12.32 4.72 12.64 4.77 12.94L2.71 14.55C2.53 14.69 2.47 14.95 2.59 15.16L4.54 18.54C4.66 18.75 4.91 18.83 5.13 18.75L7.56 17.77C8.06 18.15 8.59 18.47 9.18 18.71L9.54 21.3C9.57 21.54 9.78 21.72 10.02 21.72H13.88C14.12 21.72 14.33 21.54 14.36 21.3L14.72 18.71C15.31 18.47 15.84 18.15 16.34 17.77L18.77 18.75C18.99 18.83 19.24 18.75 19.36 18.54L21.31 15.16C21.42 14.95 21.37 14.69 21.19 14.55L19.14 12.94ZM12 15.6C10.01 15.6 8.4 13.99 8.4 12C8.4 10.01 10.01 8.4 12 8.4C13.99 8.4 15.6 10.01 15.6 12C15.6 13.99 13.99 15.6 12 15.6Z"
+                fill="currentColor"
+              />
+            </svg>
+          </button>
+          <button type="button" className={widgetClassName}>
+            <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24">
+              <path
+                d="M12 12C14.21 12 16 10.21 16 8C16 5.79 14.21 4 12 4C9.79 4 8 5.79 8 8C8 10.21 9.79 12 12 12ZM12 14C9.33 14 4 15.34 4 18V20H20V18C20 15.34 14.67 14 12 14Z"
+                fill="currentColor"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LessonCard({
+  lesson,
+  onClick,
+}: {
+  lesson: LibraryLesson;
+  onClick?: () => void;
+}) {
+  const clickable = Boolean(onClick);
+  const isFeatured = Boolean(lesson.featured);
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`group flex h-full w-full rounded-[24px] border border-[#cfd3df] bg-white p-6 text-left shadow-[0_14px_30px_rgba(48,47,42,0.06)] transition duration-200 ${
+        isFeatured ? 'min-h-[280px]' : 'min-h-[320px] flex-col'
+      } ${
+        clickable ? 'cursor-pointer hover:-translate-y-0.5 hover:border-[#8f96a6] hover:shadow-[0_18px_32px_rgba(48,47,42,0.09)] active:translate-y-0' : 'hover:border-[#8f96a6]'
+      }`}
+    >
+      {isFeatured ? (
+        <div className="grid h-full grid-rows-[1fr_auto] gap-8">
+          <div className="grid gap-8 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+          <div className="flex min-w-0 flex-col">
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-full border app-accent-border bg-[color:var(--app-accent-soft)] px-3 py-1 text-[12px] font-medium tracking-[-0.01em] app-accent-text">
+                {lesson.topicLabel}
+              </span>
+              <span className="rounded-full bg-[#f6f7fa] px-3 py-1 text-[12px] font-medium tracking-[-0.01em] text-[#8a90a0]">
+                {lesson.duration}
+              </span>
+            </div>
+            <div className="mt-4 space-y-2">
+              <h3 className="font-google-sans max-w-[12ch] text-[52px] font-semibold leading-[0.94] tracking-[-0.06em] text-[#302f2a]">
+                {lesson.title}
+              </h3>
+              <p className="font-google-sans text-[18px] font-medium tracking-[-0.025em] text-[#666975]">
+                By {lesson.author}
+              </p>
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col items-start">
+            <div className="flex w-full flex-1 flex-col items-start">
+              <p className="max-w-[40ch] text-[16px] leading-[1.52] tracking-[-0.02em] text-[#4f5562]">
+                {lesson.summary}
+              </p>
+            </div>
+          </div>
+          </div>
+          <div className="flex w-full items-end justify-between gap-6">
+            <div className="flex flex-wrap gap-2">
+              {lesson.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full border border-[#e2e5ee] bg-[#fbfbfd] px-3 py-1 text-[12px] font-medium tracking-[-0.01em] text-[#6f7685]"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+            {clickable && (
+              <div className="flex items-center gap-2 text-[14px] font-medium tracking-[-0.02em] app-accent-text">
+                <span>Resume lesson</span>
+                <svg className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24">
+                  <path
+                    d="M12 4L10.59 5.41L16.17 11H4V13H16.17L10.59 18.59L12 20L20 12L12 4Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+            <span className="rounded-full border app-accent-border bg-[color:var(--app-accent-soft)] px-3 py-1 text-[12px] font-medium tracking-[-0.01em] app-accent-text">
+              {lesson.topicLabel}
+            </span>
+            <span className="rounded-full bg-[#f6f7fa] px-3 py-1 text-[12px] font-medium tracking-[-0.01em] text-[#8a90a0]">
+              {lesson.duration}
+            </span>
+          </div>
+          <div className="space-y-2">
+            <h3 className="font-google-sans text-[28px] font-semibold leading-[1.1] tracking-[-0.04em] text-[#302f2a]">
+              {lesson.title}
+            </h3>
+            <p className="font-google-sans text-[16px] font-medium tracking-[-0.02em] text-[#666975]">
+              By {lesson.author}
+            </p>
+          </div>
+          </div>
+          <div className="mt-auto flex flex-col items-start gap-4 pt-10">
+            <p className="max-w-[34ch] text-[15px] leading-[1.5] tracking-[-0.02em] text-[#4f5562]">
+              {lesson.summary}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {lesson.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-full border border-[#e2e5ee] bg-[#fbfbfd] px-3 py-1 text-[12px] font-medium tracking-[-0.01em] text-[#6f7685]"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+            {clickable && (
+              <div className="flex items-center gap-2 text-[14px] font-medium tracking-[-0.02em] app-accent-text">
+                <span>Open lesson</span>
+                <svg className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24">
+                  <path
+                    d="M12 4L10.59 5.41L16.17 11H4V13H16.17L10.59 18.59L12 20L20 12L12 4Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </button>
+  );
+}
+
+function ReturnToTutorialWidget({
+  title,
+  progress,
+  onClick,
+  isNudging = false,
+  showPulse = false,
+  className = "",
+}: {
+  title: string;
+  progress: number;
+  onClick: () => void;
+  isNudging?: boolean;
+  showPulse?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={`fixed bottom-8 left-1/2 z-[140] -translate-x-1/2 ${className}`}>
+      <div className="relative">
+        {showPulse && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[-6px] rounded-full border-[3px] app-accent-pulse-ring animate-author-avatar-pulse-ring"
+          />
+        )}
+        <button
+          type="button"
+          onClick={onClick}
+          className={`relative flex h-10 items-center gap-3 rounded-full border border-[#cfd3df] bg-white px-4 text-[#302f2a] shadow-[0_14px_30px_rgba(48,47,42,0.08)] transition-colors duration-200 hover:border-[#8f96a6] hover:animate-resume-bar-bounce active:translate-y-0 ${isNudging ? 'animate-resume-bar-bounce' : ''}`}
+        >
+          <div className="flex items-center gap-2">
+            <svg className="h-5 w-5 shrink-0 text-[#302f2a]" fill="none" viewBox="0 0 24 24">
+              <path
+                d="M12 4V1L8 5L12 9V6C15.31 6 18 8.69 18 12C18 15.31 15.31 18 12 18C8.69 18 6 15.31 6 12H4C4 16.42 7.58 20 12 20C16.42 20 20 16.42 20 12C20 7.58 16.42 4 12 4Z"
+                fill="currentColor"
+              />
+            </svg>
+            <span className="max-w-[240px] truncate text-[16px] font-semibold tracking-[-0.03em]">
+              {title}
+            </span>
+          </div>
+          <span className="text-[14px] font-medium tracking-[-0.02em] text-[#636975]">
+            {Math.round(progress)}% Complete
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ContentLibraryPage({
+  lessons,
+  onOpenTutorial,
+  tutorialProgress,
+  resumeWidgetNeedsAttention = false,
+  resumeWidgetShowPulse = false,
+  topMotionClass = "",
+  contentMotionClass = "",
+  bottomMotionClass = "",
+}: {
+  lessons: LibraryLesson[];
+  onOpenTutorial: () => void;
+  tutorialProgress: number;
+  resumeWidgetNeedsAttention?: boolean;
+  resumeWidgetShowPulse?: boolean;
+  topMotionClass?: string;
+  contentMotionClass?: string;
+  bottomMotionClass?: string;
+}) {
+  const featuredLesson = lessons.find((lesson) => lesson.featured) ?? lessons[0];
+  const remainingLessons = lessons.filter((lesson) => lesson.id !== featuredLesson.id);
+
+  return (
+    <div className="relative isolate min-h-screen bg-white">
+      <Background />
+      <LibraryHeader className={topMotionClass} />
+      <main className={`relative z-[20] mx-auto max-w-[1520px] px-10 pb-36 pt-[148px] ${contentMotionClass}`}>
+        <div className="space-y-14">
+          <section className="space-y-8">
+            <div className="max-w-[640px] space-y-3">
+                <h1 className="font-google-sans text-[52px] font-semibold leading-[0.98] tracking-[-0.07em] text-[#302f2a]">
+                  Build stronger AI skills through focused, guided practice.
+                </h1>
+                <p className="text-[18px] leading-[1.45] tracking-[-0.02em] text-[#636975]">
+                  Explore short lessons that help you write clearer prompts, evaluate outputs more
+                  effectively, and apply better prompting habits in real work.
+                </p>
+            </div>
+            <div className="grid auto-rows-fr gap-6 md:grid-cols-2 xl:grid-cols-3">
+              <div className="md:col-span-2 xl:col-span-3">
+                <LessonCard lesson={featuredLesson} onClick={onOpenTutorial} />
+              </div>
+              {remainingLessons.slice(0, 3).map((lesson) => (
+                <LessonCard key={lesson.id} lesson={lesson} />
+              ))}
+            </div>
+          </section>
+
+          <section className="space-y-6">
+            <div className="space-y-2">
+              <h2 className="font-google-sans text-[32px] font-semibold tracking-[-0.05em] text-[#302f2a]">
+                Keep practicing with related lessons
+              </h2>
+              <p className="text-[16px] tracking-[-0.02em] text-[#727887]">
+                Deepen the same core skills with lessons focused on tone, context, structure, and response quality.
+              </p>
+            </div>
+            <div className="grid auto-rows-fr gap-6 md:grid-cols-2 xl:grid-cols-3">
+              {remainingLessons.slice(3).map((lesson) => (
+                <LessonCard key={lesson.id} lesson={lesson} />
+              ))}
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <ReturnToTutorialWidget
+        title="Intro to prompting"
+        progress={tutorialProgress}
+        onClick={onOpenTutorial}
+        isNudging={resumeWidgetNeedsAttention}
+        showPulse={resumeWidgetShowPulse}
+        className={bottomMotionClass}
+      />
+    </div>
+  );
+}
+
+function ViewTransitionOverlay({ mode }: { mode: Exclude<ViewTransitionMode, 'idle'> }) {
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[500] overflow-hidden">
+      <div className={mode === 'opening' ? 'animate-view-open' : 'animate-view-close'}>
+        <div className="absolute inset-0 overflow-hidden border border-[#cfd3df] bg-white shadow-[0_24px_60px_rgba(48,47,42,0.16)]">
+          <div className={mode === 'opening' ? 'animate-view-overlay-content-open' : 'animate-view-overlay-content-close'}>
+            <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,1)_0%,rgba(251,251,253,1)_100%)]" />
+            <div className="absolute left-14 top-7 flex items-start gap-7">
+              <div className="h-12 w-12 rounded-full bg-[#f3f2f5]" />
+              <div className="flex items-start gap-2">
+                <div className="h-24 w-24 rounded-full border-[3px] app-accent-ring bg-white" />
+                <div className="flex flex-col gap-2 pt-1">
+                  <div className="h-10 w-[260px] rounded-[18px] bg-[#eef0f5]" />
+                  <div className="h-8 w-[170px] rounded-[16px] bg-[#eef0f5]" />
+                </div>
+              </div>
+            </div>
+
+            <div className="absolute right-14 top-9 flex items-center gap-2">
+              <div className="h-12 w-12 rounded-full bg-[#f3f2f5]" />
+              <div className="h-12 w-12 rounded-full bg-[#f3f2f5]" />
+              <div className="h-12 w-12 rounded-full bg-[#f3f2f5]" />
+            </div>
+
+            <div className="absolute left-1/2 top-[290px] h-px w-[500px] -translate-x-1/2 bg-[#d6d8df]" />
+
+            <div className="absolute left-1/2 top-[420px] flex w-[500px] -translate-x-1/2 items-end gap-4">
+              <div className="h-24 w-24 rounded-full bg-[#f5f5f9]" />
+              <div className="mb-5 h-6 w-[280px] rounded-full bg-[#eef0f5]" />
+            </div>
+
+            <div className="absolute left-1/2 top-[560px] w-[500px] -translate-x-1/2 space-y-4">
+              <div className="h-5 w-[360px] rounded-full bg-[#eceef4]" />
+              <div className="h-5 w-[420px] rounded-full bg-[#eceef4]" />
+              <div className="h-5 w-[310px] rounded-full bg-[#eceef4]" />
+            </div>
+
+            <div className="absolute bottom-16 left-1/2 w-[660px] -translate-x-1/2 space-y-3">
+              <div className="h-10 rounded-[24px] border border-[#cfd3df] bg-white" />
+              <div className="mx-auto h-4 w-[220px] rounded-full bg-[#eef0f5]" />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -1264,9 +1936,11 @@ function TokenInfoPopover({ anchorRef }: { anchorRef: React.RefObject<HTMLElemen
 }
 
 export default function App() {
+  const isDev = import.meta.env.DEV;
   const [currentStep, setCurrentStep] = useState(1);
   const [hasStartedTutorial, setHasStartedTutorial] = useState(false);
   const [showTutorial, setShowTutorial] = useState(true);
+  const [viewTransition, setViewTransition] = useState<ViewTransitionMode>('idle');
   const [showSpeechBubble, setShowSpeechBubble] = useState(true);
   const [tutorialCompleted, setTutorialCompleted] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -1282,16 +1956,25 @@ export default function App() {
   const [isAwaitingResponse, setIsAwaitingResponse] = useState(false);
   const [guideMessage, setGuideMessage] = useState<GuideMessage | null>(null);
   const [isAuthorPopoverLoading, setIsAuthorPopoverLoading] = useState(false);
+  const [isDebugAuthorPopoverThinking, setIsDebugAuthorPopoverThinking] = useState(false);
   const [isAuthorBadgeNudging, setIsAuthorBadgeNudging] = useState(false);
   const [isAuthorBadgePulsing, setIsAuthorBadgePulsing] = useState(false);
+  const [isResumeWidgetNudging, setIsResumeWidgetNudging] = useState(false);
+  const [isResumeWidgetPulsing, setIsResumeWidgetPulsing] = useState(false);
+  const [isStreamingAutoscrollEnabled, setIsStreamingAutoscrollEnabled] = useState(true);
+  const [isGenerationAreaVisible, setIsGenerationAreaVisible] = useState(false);
   const [stepActivity, setStepActivity] = useState<Record<number, StepActivity>>({});
   const [isTokenPopoverOpen, setIsTokenPopoverOpen] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const autoScrollActivityRef = useRef(false);
+  const lastKnownScrollTopRef = useRef(0);
   const inputFieldRef = useRef<HTMLDivElement>(null);
   const authorBadgeRef = useRef<HTMLButtonElement>(null);
   const tokenInfoRef = useRef<HTMLButtonElement>(null);
   const tutorialStartedAtRef = useRef<number | null>(null);
   const tutorialCompletedAtRef = useRef<number | null>(null);
+  const viewTransitionTimersRef = useRef<number[]>([]);
+  const aiStreamingTimersRef = useRef<number[]>([]);
 
   // Loading state management
   const [loadingState, setLoadingState] = useState<LoadingState>({
@@ -1303,6 +1986,7 @@ export default function App() {
   });
 
   const currentTutorialStep = tutorialSteps.find(step => step.id === currentStep);
+  const lastMessage = messages[messages.length - 1];
   const currentStepActivity = stepActivity[currentStep] ?? {
     sentExamples: [],
     sentCustomInput: false,
@@ -1323,15 +2007,17 @@ export default function App() {
       (hasStartedTutorial && guideMessage?.actionLabel === 'Next' && canAdvanceTutorialStep)
     );
   const welcomeInstruction = [
-    'I will guide you through a short, step-by-step lesson on better prompting.',
-    'You will compare prompts, see how the responses change, and then try a few guided exercises yourself.'
+    'I am going to assume you have never used AI before. In this tutorial, I will show you how to write prompts that produce clearer, more useful responses.',
+    'Let’s compare a few prompts, look at what changes in the replies, and then try it yourself.'
   ];
   const visibleSpeechInstruction = hasStartedTutorial ? (guideMessage?.body ?? currentTutorialStep?.instruction ?? []) : welcomeInstruction;
   const visibleSpeechActionLabel = hasStartedTutorial ? guideMessage?.actionLabel : 'Get Started!';
   const visibleSpeechBlockedActionLabel = hasStartedTutorial ? currentTutorialStep?.blockedActionLabel : undefined;
+  const shouldShowAuthorThinkingState = isAuthorPopoverLoading || isDebugAuthorPopoverThinking;
+  const isGenerationActive = isAwaitingResponse || Boolean(lastMessage?.isStreaming);
   const speechBubbleContentSignature = [
     currentStep,
-    isAuthorPopoverLoading ? 'loading' : 'ready',
+    shouldShowAuthorThinkingState ? 'loading' : 'ready',
     visibleSpeechActionLabel ?? '',
     visibleSpeechBlockedActionLabel ?? '',
     ...visibleSpeechInstruction,
@@ -1341,6 +2027,48 @@ export default function App() {
     const endTime = tutorialCompletedAtRef.current ?? Date.now();
     return Math.max(1, Math.round((endTime - tutorialStartedAtRef.current) / 60000));
   })();
+  const tutorialProgress = tutorialCompleted
+    ? 100
+    : Math.max(
+        hasStartedTutorial ? 18 : 8,
+        Math.round((achievements.filter((achievement) => achievement.completed).length / achievements.length) * 100)
+      );
+  const tutorialTopMotionClass =
+    viewTransition === 'opening'
+      ? 'animate-view-top-enter'
+      : viewTransition === 'closing'
+        ? 'animate-view-top-exit'
+        : '';
+  const tutorialContentMotionClass =
+    viewTransition === 'opening'
+      ? 'animate-view-content-enter'
+      : viewTransition === 'closing'
+        ? 'animate-view-content-exit'
+        : '';
+  const tutorialBottomMotionClass =
+    viewTransition === 'opening'
+      ? 'animate-view-bottom-enter'
+      : viewTransition === 'closing'
+        ? 'animate-view-bottom-exit'
+        : '';
+  const libraryTopMotionClass =
+    viewTransition === 'closing'
+      ? 'animate-view-top-enter'
+      : viewTransition === 'opening'
+        ? 'animate-view-top-exit'
+        : '';
+  const libraryContentMotionClass =
+    viewTransition === 'closing'
+      ? 'animate-view-content-enter'
+      : viewTransition === 'opening'
+        ? 'animate-view-content-exit'
+        : '';
+  const libraryBottomMotionClass =
+    viewTransition === 'closing'
+      ? 'animate-view-bottom-enter'
+      : viewTransition === 'opening'
+        ? 'animate-view-bottom-exit'
+        : '';
 
   const createStepKickoffMessage = (step: TutorialStep): ChatMessage => {
     return {
@@ -1519,12 +2247,73 @@ export default function App() {
     };
   };
 
+  const streamAiResponse = (fullMessage: ChatMessage, onComplete?: () => void) => {
+    const fullBlocks = fullMessage.blocks ?? [{ type: 'paragraph', text: fullMessage.content }];
+    const totalWords = fullBlocks.reduce((total, block) => total + getBlockWordCount(block), 0);
+
+    if (totalWords === 0) {
+      setMessages((prev) => [...prev, { ...fullMessage, isStreaming: false }]);
+      setIsAwaitingResponse(false);
+      onComplete?.();
+      return;
+    }
+
+    const messageId = fullMessage.id;
+    const dividerBlocks = fullBlocks.filter((block) => block.type === 'divider');
+    const revealIntervalMs = 42;
+
+    setMessages((prev) => [
+      ...prev,
+      {
+        ...fullMessage,
+        content: '',
+        blocks: dividerBlocks,
+        isStreaming: true,
+      },
+    ]);
+
+    for (let wordIndex = 1; wordIndex <= totalWords; wordIndex += 1) {
+      const timer = window.setTimeout(() => {
+        const partialBlocks = buildPartialBlocks(fullBlocks, wordIndex);
+        const mergedBlocks =
+          dividerBlocks.length > 0 && partialBlocks.length > 0
+            ? [...dividerBlocks, ...partialBlocks]
+            : partialBlocks.length > 0
+              ? partialBlocks
+              : dividerBlocks;
+
+        setMessages((prev) =>
+          prev.map((message) =>
+            message.id === messageId
+              ? {
+                  ...message,
+                  blocks: mergedBlocks,
+                  content: stripHtmlTags(fullMessage.content),
+                  isStreaming: wordIndex < totalWords,
+                }
+              : message
+          )
+        );
+
+        if (wordIndex === 1) {
+          setIsAwaitingResponse(false);
+        }
+
+        if (wordIndex === totalWords) {
+          onComplete?.();
+        }
+      }, wordIndex * revealIntervalMs);
+
+      aiStreamingTimersRef.current.push(timer);
+    }
+  };
+
   const getGuideMessageForPrompt = (messageContent: string): GuideMessage | null => {
     if (currentStep === 1 && messageContent === tutorialSteps[0].examples[0]) {
       return {
         body: [
-          'This may be a broad response and not very relevant to your situation yet. AIs know a lot of possible directions an open-ended request like this could go in a conversation.',
-          'Giving more details helps the AI refine the response.'
+          'This answer may sound reasonable, but notice how much it had to invent on its own.',
+          'When a prompt is open-ended, the AI starts guessing. Sometimes that works. Sometimes it confidently wanders into the shrubbery.'
         ],
         actionLabel: 'Next'
       };
@@ -1533,8 +2322,8 @@ export default function App() {
     if (currentStep === 1 && messageContent === tutorialSteps[0].examples[1]) {
       return {
         body: [
-          'This version is much more specific. You gave the AI a clear task, a concrete number of ideas, and the context that the team is remote and celebrating the end of the year.',
-          'Notice how the response becomes more actionable when the request has clearer constraints.'
+          'This version gives the AI a clearer job: how many ideas, what kind of event, and who it is for.',
+          'Once the job is clear, the answer usually gets more useful and a lot less magical in the wrong ways.'
         ],
         actionLabel: 'Next'
       };
@@ -1543,8 +2332,8 @@ export default function App() {
     if (currentStep === 2 && messageContent === tutorialSteps[1].examples[0]) {
       return {
         body: [
-          'This prompt produces something usable, but it still leaves the AI guessing about the product, audience, and business situation.',
-          'Now compare it with the second prompt and notice how context narrows the response.'
+          'This prompt can produce something usable, but it still leaves the AI guessing who the message is for and what is being launched.',
+          'Now compare it with the second prompt and watch how a little setup saves the AI from making heroic assumptions.'
         ],
         actionLabel: 'Next'
       };
@@ -1553,8 +2342,8 @@ export default function App() {
     if (currentStep === 2 && messageContent === tutorialSteps[1].examples[1]) {
       return {
         body: [
-          'This version gives the AI a target audience, product category, and a familiar pain point.',
-          'That extra context leads to language that feels more relevant and more persuasive.'
+          'This version gives the AI a target audience, a product, and a problem those people already know.',
+          'That extra context gives the answer less room to wander and more reason to sound like it belongs in the real world.'
         ],
         actionLabel: 'Next'
       };
@@ -1563,8 +2352,8 @@ export default function App() {
     if (currentStep === 3 && messageContent === tutorialSteps[2].examples[0]) {
       return {
         body: [
-          'The answer is correct, but it is generic and not shaped for how you want to use it.',
-          'Run the second prompt and look at how the format request changes the structure.'
+          'The answer may be fine, but it is still doing extra work for you because you have to reorganize it yourself.',
+          'Run the second prompt and notice how asking for a format turns the AI into less of a rambler and more of an assistant.'
         ],
         actionLabel: 'Next'
       };
@@ -1573,8 +2362,8 @@ export default function App() {
     if (currentStep === 3 && messageContent === tutorialSteps[2].examples[1]) {
       return {
         body: [
-          'This prompt asks for both a structure and a target audience, so the result is easier to scan and easier to apply.',
-          'Format requests are one of the fastest ways to improve usefulness.'
+          'This prompt asks for a structure and a target audience, so the result is easier to scan and easier to use.',
+          'A tiny instruction about format can have an oddly large effect. AI is like that.'
         ],
         actionLabel: 'Next'
       };
@@ -1583,8 +2372,8 @@ export default function App() {
     if (currentStep === 4) {
       return {
         body: [
-          'Good. This is the experimentation part of the lesson.',
-          'Keep testing how tone and style words influence the result, then continue when you are ready.'
+          'Good. This is the part where you learn by trying things and watching what changes.',
+          'Keep testing how tone and style words steer the result. You are not breaking anything, so this is an excellent time to be curious.'
         ],
         actionLabel: 'Continue'
       };
@@ -1593,8 +2382,8 @@ export default function App() {
     if (currentStep === 5) {
       return {
         body: [
-          'That final prompt pulls together the key habits from the tutorial.',
-          'You are ready to complete the guided lesson.'
+          'That final prompt pulls the main ideas together into one clear instruction.',
+          'You have now done the whole thing: clearer task, better context, cleaner format, and a few guardrails so the AI does not get too adventurous.'
         ],
         actionLabel: 'Complete Tutorial'
       };
@@ -1659,6 +2448,40 @@ export default function App() {
   }, [isTokenPopoverOpen]);
 
   useEffect(() => {
+    if (isGenerationActive) return;
+    setIsStreamingAutoscrollEnabled(true);
+  }, [isGenerationActive]);
+
+  useEffect(() => {
+    const scrollContainer = scrollContainerRef.current;
+    if (!scrollContainer) return;
+
+    lastKnownScrollTopRef.current = scrollContainer.scrollTop;
+
+    const handleScroll = () => {
+      const currentScrollTop = scrollContainer.scrollTop;
+
+      if (autoScrollActivityRef.current) {
+        lastKnownScrollTopRef.current = currentScrollTop;
+        return;
+      }
+
+      if (
+        isGenerationActive &&
+        isStreamingAutoscrollEnabled &&
+        currentScrollTop < lastKnownScrollTopRef.current - 2
+      ) {
+        setIsStreamingAutoscrollEnabled(false);
+      }
+
+      lastKnownScrollTopRef.current = currentScrollTop;
+    };
+
+    scrollContainer.addEventListener('scroll', handleScroll, { passive: true });
+    return () => scrollContainer.removeEventListener('scroll', handleScroll);
+  }, [isGenerationActive, isStreamingAutoscrollEnabled]);
+
+  useEffect(() => {
     if (!shouldNudgeAuthorAvatar) {
       setIsAuthorBadgeNudging(false);
       setIsAuthorBadgePulsing(false);
@@ -1680,7 +2503,7 @@ export default function App() {
       }, 960);
     };
 
-    const intervalId = window.setInterval(triggerNudge, 2000);
+    const intervalId = window.setInterval(triggerNudge, 1200);
 
     return () => {
       window.clearInterval(intervalId);
@@ -1694,6 +2517,45 @@ export default function App() {
       setIsAuthorBadgePulsing(false);
     };
   }, [shouldNudgeAuthorAvatar]);
+
+  useEffect(() => {
+    const shouldNudgeResumeWidget = !showTutorial && viewTransition === 'idle';
+
+    if (!shouldNudgeResumeWidget) {
+      setIsResumeWidgetNudging(false);
+      setIsResumeWidgetPulsing(false);
+      return;
+    }
+
+    let releaseNudgeTimeout: number | undefined;
+    let releasePulseTimeout: number | undefined;
+    const triggerNudge = () => {
+      setIsResumeWidgetNudging(true);
+      setIsResumeWidgetPulsing(true);
+
+      releaseNudgeTimeout = window.setTimeout(() => {
+        setIsResumeWidgetNudging(false);
+      }, 420);
+
+      releasePulseTimeout = window.setTimeout(() => {
+        setIsResumeWidgetPulsing(false);
+      }, 960);
+    };
+
+    const intervalId = window.setInterval(triggerNudge, 1200);
+
+    return () => {
+      window.clearInterval(intervalId);
+      if (releaseNudgeTimeout) {
+        window.clearTimeout(releaseNudgeTimeout);
+      }
+      if (releasePulseTimeout) {
+        window.clearTimeout(releasePulseTimeout);
+      }
+      setIsResumeWidgetNudging(false);
+      setIsResumeWidgetPulsing(false);
+    };
+  }, [showTutorial, viewTransition]);
 
   // Progressive loading sequence
   useEffect(() => {
@@ -1761,21 +2623,69 @@ export default function App() {
   // Scroll to bottom when messages change
   const scrollToBottom = () => {
     if (scrollContainerRef.current) {
+      autoScrollActivityRef.current = true;
       setTimeout(() => {
         if (scrollContainerRef.current) {
           scrollContainerRef.current.scrollTo({
             top: scrollContainerRef.current.scrollHeight,
             behavior: 'smooth'
           });
+          window.setTimeout(() => {
+            autoScrollActivityRef.current = false;
+          }, 180);
         }
       }, 100);
     }
   };
 
+  useEffect(() => {
+    if (!isDev) return;
+
+    const handleDebugThinkingShortcut = (event: KeyboardEvent) => {
+      if (event.code !== 'KeyT' || !event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const target = event.target as HTMLElement | null;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      if (!showTutorial) {
+        setShowTutorial(true);
+      }
+      setShowSpeechBubble(true);
+      setIsAuthorPopoverLoading(false);
+      setIsAchievementsOpen(false);
+      setIsHelpOpen(false);
+      setIsTokenPopoverOpen(false);
+      setIsDebugAuthorPopoverThinking((previous) => !previous);
+    };
+
+    document.addEventListener('keydown', handleDebugThinkingShortcut, true);
+
+    return () => {
+      document.removeEventListener('keydown', handleDebugThinkingShortcut, true);
+    };
+  }, [isDev, showTutorial]);
+
+  useEffect(() => {
+    return () => {
+      viewTransitionTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+      aiStreamingTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
+
   const sendMessage = (messageContent: string, source: 'example' | 'custom-input') => {
     const newMessages = [...messages, { id: `user-${Date.now()}`, role: 'user' as const, content: messageContent }];
     setMessages(newMessages);
     setTokenCount(prev => prev + messageContent.length / 4); // Rough token estimation
+    setIsStreamingAutoscrollEnabled(true);
     setIsAwaitingResponse(true);
     trackStepInteraction(messageContent, source);
     setGuideMessage(null);
@@ -1794,16 +2704,17 @@ export default function App() {
 
     // Simulate AI response
     setTimeout(() => {
-      setMessages(prev => [...prev, createAiResponse(messageContent)]);
       setTokenCount(prev => prev + 50);
-      setIsAwaitingResponse(false);
-      
-      scrollToBottom();
+      const aiResponse = createAiResponse(messageContent);
 
-      window.setTimeout(() => {
-        setGuideMessage(getGuideMessageForPrompt(messageContent));
-        setIsAuthorPopoverLoading(false);
-      }, 1200);
+      streamAiResponse(aiResponse, () => {
+        scrollToBottom();
+
+        window.setTimeout(() => {
+          setGuideMessage(getGuideMessageForPrompt(messageContent));
+          setIsAuthorPopoverLoading(false);
+        }, 1200);
+      });
     }, 1000);
   };
 
@@ -1863,7 +2774,19 @@ export default function App() {
   };
 
   const handleCloseTutorial = () => {
-    setShowTutorial(false);
+    if (!showTutorial || viewTransition !== 'idle') return;
+
+    setViewTransition('closing');
+    viewTransitionTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    viewTransitionTimersRef.current = [
+      window.setTimeout(() => {
+        setShowTutorial(false);
+      }, 190),
+      window.setTimeout(() => {
+        setViewTransition('idle');
+        viewTransitionTimersRef.current = [];
+      }, 540),
+    ];
   };
 
   const handleCloseSpeechBubble = () => {
@@ -1932,69 +2855,36 @@ export default function App() {
     return () => timeouts.forEach(clearTimeout);
   };
 
-  if (!showTutorial) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
-        <Card className="p-8 max-w-md text-center">
-          <h2 className="text-2xl mb-4">Tutorial Complete!</h2>
-          <p className="text-gray-600 mb-6">
-            You've learned the five principles of effective AI prompting. Practice these techniques to get better results from AI systems.
-          </p>
-          <Button onClick={() => {
-            setShowTutorial(true);
-            setCurrentStep(1);
-            setHasStartedTutorial(false);
-            setMessages([]);
-            setInputValue('');
-            setTokenCount(0);
-            setGuideMessage(null);
-            setIsAuthorPopoverLoading(false);
-            setShowSpeechBubble(true);
-            setTutorialCompleted(false);
-            setDismissedPrompts(new Set());
-            setHasEverSentMessage(false);
-            setAchievements(initialAchievements);
-            setShowAchievementToast(null);
-            setConfettiRunId(0);
-            setHasPlayedCompletionConfetti(false);
-            setShowCompletionModal(false);
-            setStepActivity({});
-            setIsTokenPopoverOpen(false);
-            tutorialStartedAtRef.current = null;
-            tutorialCompletedAtRef.current = null;
-            
-            // Reset loading state
-            setLoadingState({
-              header: false,
-              authorAndBubble: false,
-              chatArea: false,
-              inputField: false,
-              complete: false
-            });
-            
-            // Restart loading sequence
-            const loadingSequence = [
-              { key: 'header', delay: 300 },
-              { key: 'authorAndBubble', delay: 600 },
-              { key: 'chatArea', delay: 900 },
-              { key: 'inputField', delay: 1200 },
-              { key: 'complete', delay: 1500 }
-            ];
+  const handleOpenTutorialFromLibrary = () => {
+    if (showTutorial || viewTransition !== 'idle') return;
 
-            loadingSequence.forEach(({ key, delay }) => 
-              setTimeout(() => {
-                setLoadingState(prev => ({ ...prev, [key]: true }));
-              }, delay)
-            );
-          }}>
-            Restart Tutorial
-          </Button>
-        </Card>
-      </div>
-    );
-  }
+    setViewTransition('opening');
+    viewTransitionTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    viewTransitionTimersRef.current = [
+      window.setTimeout(() => {
+        setShowTutorial(true);
+      }, 170),
+      window.setTimeout(() => {
+        setViewTransition('idle');
+        viewTransitionTimersRef.current = [];
+      }, 520),
+    ];
+  };
 
-  return (
+  const libraryView = (
+    <ContentLibraryPage
+      lessons={libraryLessons}
+      onOpenTutorial={handleOpenTutorialFromLibrary}
+      tutorialProgress={tutorialProgress}
+      resumeWidgetNeedsAttention={isResumeWidgetNudging}
+      resumeWidgetShowPulse={isResumeWidgetPulsing}
+      topMotionClass={libraryTopMotionClass}
+      contentMotionClass={libraryContentMotionClass}
+      bottomMotionClass={libraryBottomMotionClass}
+    />
+  );
+
+  const tutorialView = (
     <div className="relative isolate min-h-screen bg-white">
       <Background />
       
@@ -2013,7 +2903,7 @@ export default function App() {
           authorBadgeRef={authorBadgeRef}
           authorNeedsAttention={isAuthorBadgeNudging}
           authorShowPulse={isAuthorBadgePulsing}
-          className="animate-fade-in loading-delay-300"
+          className={`animate-fade-in loading-delay-300 ${tutorialTopMotionClass}`}
         />
       )}
       
@@ -2021,7 +2911,7 @@ export default function App() {
       <div 
         ref={scrollContainerRef}
         data-scroll-container
-        className={`relative z-0 h-screen pt-[128px] ${messages.length > 0 || isAwaitingResponse ? 'overflow-y-auto' : 'overflow-y-hidden'}`}
+        className={`relative z-0 h-screen pt-[128px] ${messages.length > 0 || isAwaitingResponse ? 'overflow-y-auto' : 'overflow-y-hidden'} ${tutorialContentMotionClass}`}
       >
         <div className="mx-auto flex min-h-full w-full max-w-[1260px] flex-col px-8 pb-[260px]">
           {!loadingState.chatArea ? (
@@ -2030,12 +2920,16 @@ export default function App() {
             <div className="animate-slide-up loading-delay-900">
               <Conversation
                 messages={messages}
+                scrollContainerRef={scrollContainerRef}
                 inputFieldRef={inputFieldRef}
                 suggestedExamples={displayedPrompts}
                 onExampleClick={handleExampleClick}
                 dismissedPrompts={dismissedPrompts}
                 isAwaitingResponse={isAwaitingResponse}
                 areSuggestionsDisabled={isAwaitingResponse}
+                autoScrollEnabled={isStreamingAutoscrollEnabled}
+                autoScrollActivityRef={autoScrollActivityRef}
+                onGenerationVisibilityChange={setIsGenerationAreaVisible}
               />
             </div>
           )}
@@ -2048,7 +2942,31 @@ export default function App() {
           ) : (
             <>
               <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[85] h-[220px] bg-[linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.3)_18%,rgba(255,255,255,0.68)_42%,rgba(255,255,255,0.92)_68%,rgba(255,255,255,1)_100%)]" />
-              <div className="fixed inset-x-0 bottom-16 z-[90] px-8">
+              {!isStreamingAutoscrollEnabled && isGenerationActive && !isGenerationAreaVisible && (
+                <div className={`fixed inset-x-0 bottom-[168px] z-[92] px-8 ${tutorialBottomMotionClass}`}>
+                  <div className="mx-auto flex w-full max-w-[660px] justify-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsStreamingAutoscrollEnabled(true);
+                        scrollToBottom();
+                      }}
+                      className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-[#d7dce7] bg-white/92 text-[#4f5562] shadow-[0_10px_22px_rgba(48,47,42,0.06)] transition-colors duration-200 hover:bg-[#f4f5f9] active:bg-white"
+                      aria-label="Resume auto-scroll"
+                    >
+                      <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24">
+                        <path
+                          d="M4 12L5.41 13.41L11 7.83V20H13V7.83L18.59 13.41L20 12L12 4L4 12Z"
+                          transform="rotate(180 12 12)"
+                          fill="currentColor"
+                        />
+                        <path d="M0 0H24V24H0V0Z" fill="none" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div className={`fixed inset-x-0 bottom-16 z-[90] px-8 ${tutorialBottomMotionClass}`}>
                 <InputField 
                   value={inputValue}
                   onChange={setInputValue}
@@ -2078,7 +2996,7 @@ export default function App() {
           actionLabel={visibleSpeechActionLabel}
           canAdvance={hasStartedTutorial ? canAdvanceTutorialStep : true}
           blockedActionLabel={visibleSpeechBlockedActionLabel}
-          isLoading={isAuthorPopoverLoading}
+          isLoading={shouldShowAuthorThinkingState}
           anchorRef={authorBadgeRef}
         />
       )}
@@ -2108,5 +3026,12 @@ export default function App() {
         />
       )}
     </div>
+  );
+
+  return (
+    <>
+      {showTutorial ? tutorialView : libraryView}
+      {viewTransition !== 'idle' && <ViewTransitionOverlay mode={viewTransition} />}
+    </>
   );
 }
