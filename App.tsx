@@ -351,7 +351,7 @@ const libraryLessons: LibraryLesson[] = [
 function HeaderSkeleton() {
   return (
     <div className="fixed top-0 left-0 right-0 z-60">
-      <div className="flex items-center justify-between px-4 py-3 max-[480px]:relative max-[480px]:justify-center max-[480px]:px-4 max-[480px]:py-5">
+      <div className="flex items-center justify-between px-4 py-3 max-[480px]:relative max-[480px]:px-4 max-[480px]:py-5">
         <div className="flex flex-col gap-2 max-[480px]:hidden">
           <div className="skeleton animate-shimmer" style={{ width: '400px', height: '36px' }} />
           <div className="flex items-center gap-2">
@@ -460,6 +460,7 @@ interface SpeechBubbleProps {
   blockedActionLabel?: string;
   isLoading?: boolean;
   anchorRef: React.RefObject<HTMLElement | null>;
+  actionMode?: 'advance' | 'dismiss';
 }
 
 function useAnchoredPopoverPosition(
@@ -589,9 +590,12 @@ function NotchedPopoverShell({
   );
 }
 
-function SpeechBubble({ instruction, onNext, onClose, currentStep, totalSteps, actionLabel, canAdvance, blockedActionLabel, isLoading = false, anchorRef }: SpeechBubbleProps) {
+function SpeechBubble({ instruction, onNext, onClose, currentStep, totalSteps, actionLabel, canAdvance, blockedActionLabel, isLoading = false, anchorRef, actionMode = 'advance' }: SpeechBubbleProps) {
   const popoverWidth = isLoading ? 0 : 300;
-  const resolvedActionLabel = actionLabel ?? (currentStep === 1 ? 'Get Started!' : currentStep < totalSteps ? 'Next' : 'Complete Tutorial');
+  const resolvedActionLabel =
+    actionMode === 'dismiss'
+      ? 'Got it'
+      : actionLabel ?? (currentStep === 1 ? 'Get Started!' : currentStep < totalSteps ? 'Next' : 'Complete Tutorial');
   const position = useAnchoredPopoverPosition(anchorRef, {
     width: popoverWidth,
     maxWidth: popoverWidth,
@@ -629,14 +633,14 @@ function SpeechBubble({ instruction, onNext, onClose, currentStep, totalSteps, a
             </div>
             <div className="mt-8 flex items-center justify-end gap-3">
               <Button
-                onClick={onNext}
-                disabled={!canAdvance}
+                onClick={actionMode === 'dismiss' ? onClose : onNext}
+                disabled={actionMode === 'advance' && !canAdvance}
                 className="h-10 cursor-pointer rounded-xl bg-[#302f2a] px-5 text-[14px] font-medium text-white shadow-[0_4px_12px_rgba(48,47,42,0.18)] hover:bg-[#54595E] active:bg-[#302f2a] disabled:bg-[#c7c8d1] disabled:text-white disabled:shadow-none"
               >
                 {resolvedActionLabel}
               </Button>
             </div>
-            {!canAdvance && blockedActionLabel && (
+            {actionMode === 'advance' && !canAdvance && blockedActionLabel && (
               <p className="mt-3 text-right text-[13px] font-medium tracking-[-0.01em] text-[#8a8a96]">
                 {blockedActionLabel}
               </p>
@@ -1715,8 +1719,8 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
 
   return (
     <div className={`fixed inset-x-0 top-0 px-14 pt-7 pointer-events-auto max-[480px]:px-4 max-[480px]:pt-5 ${isAchievementsOpen ? 'z-[240]' : 'z-[200]'} ${className}`}>
-      <div className="flex items-start justify-between gap-8 max-[480px]:relative max-[480px]:justify-center">
-        <div className="flex items-start gap-7 max-[480px]:items-center max-[480px]:gap-4">
+      <div className="flex items-start justify-between gap-8 max-[480px]:relative">
+        <div className="flex items-start gap-7 max-[480px]:gap-4">
           <button
             onClick={() => {
               onDismissAuthorPopover();
@@ -1729,20 +1733,20 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
               <path d={svgPaths.p3fd9e500} fill="currentColor" />
             </svg>
           </button>
-          <div className="flex items-start gap-2 max-[480px]:items-center max-[480px]:gap-4">
+          <div className="flex items-start gap-2 max-[480px]:gap-3">
             <AuthorBadge onClick={onAuthorClick} buttonRef={authorBadgeRef} isNudging={authorNeedsAttention} showPulse={authorShowPulse} />
-            <div className="flex flex-col gap-2 pt-1 max-[480px]:hidden">
-              <div className="inline-flex max-w-fit items-center gap-2 rounded-[18px] bg-[#eef0f5] px-4 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
-                <span className="text-[16px] font-semibold tracking-[-0.03em] text-[#302f2a]">
+            <div className="flex flex-col gap-2 pt-1 max-[480px]:gap-1 max-[480px]:pt-0">
+              <div className="inline-flex max-w-fit items-center gap-2 rounded-[18px] bg-[#eef0f5] px-4 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] max-[480px]:px-3 max-[480px]:py-1.5">
+                <span className="text-[16px] font-semibold tracking-[-0.03em] text-[#302f2a] max-[480px]:text-[14px]">
                   Intro to prompting
                 </span>
-                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24">
+                <svg className="h-5 w-5 max-[480px]:h-4 max-[480px]:w-4" fill="none" viewBox="0 0 24 24">
                   <path d={tutorialCompleted ? svgPaths.p3652d000 : svgPaths.p33d53300} fill={tutorialCompleted ? "#45b730" : "#CACBD6"} />
                 </svg>
               </div>
               <div className="flex items-center gap-3">
-                <div className="rounded-[16px] bg-[#eef0f5] px-4 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
-                  <span className="text-[14px] font-medium text-[#302f2a]">
+                <div className="rounded-[16px] bg-[#eef0f5] px-4 py-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] max-[480px]:px-3 max-[480px]:py-1">
+                  <span className="text-[14px] font-medium text-[#302f2a] max-[480px]:text-[12px]">
                     by <span className="underline underline-offset-2">Miranda Mota</span>
                   </span>
                 </div>
@@ -1833,10 +1837,9 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
             aria-label="Mobile controls"
           >
             <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24">
-              <path
-                d="M11 18H13V16H11V18ZM12 6C10.9 6 10 6.9 10 8H8C8 5.79 9.79 4 12 4C14.21 4 16 5.79 16 8C16 9.93 14.64 10.85 13.71 11.48C13.01 11.95 12.5 12.3 12.5 13H10.5C10.5 11.26 11.72 10.44 12.62 9.84C13.4 9.32 14 8.92 14 8C14 6.9 13.1 6 12 6Z"
-                fill="currentColor"
-              />
+              <path d="M12 8C13.1 8 14 7.1 14 6C14 4.9 13.1 4 12 4C10.9 4 10 4.9 10 6C10 7.1 10.9 8 12 8Z" fill="currentColor" />
+              <path d="M12 14C13.1 14 14 13.1 14 12C14 10.9 13.1 10 12 10C10.9 10 10 10.9 10 12C10 13.1 10.9 14 12 14Z" fill="currentColor" />
+              <path d="M12 20C13.1 20 14 19.1 14 18C14 16.9 13.1 16 12 16C10.9 16 10 16.9 10 18C10 19.1 10.9 20 12 20Z" fill="currentColor" />
             </svg>
           </button>
         </div>
@@ -2036,6 +2039,11 @@ export default function App() {
   const visibleSpeechInstruction = hasStartedTutorial ? (guideMessage?.body ?? currentTutorialStep?.instruction ?? []) : welcomeInstruction;
   const visibleSpeechActionLabel = hasStartedTutorial ? guideMessage?.actionLabel : 'Get Started!';
   const visibleSpeechBlockedActionLabel = hasStartedTutorial ? currentTutorialStep?.blockedActionLabel : undefined;
+  const isExecutionInstructionState =
+    hasStartedTutorial &&
+    !guideMessage?.actionLabel &&
+    Boolean(currentTutorialStep) &&
+    !canAdvanceTutorialStep;
   const shouldShowAuthorThinkingState = isAuthorPopoverLoading || isDebugAuthorPopoverThinking;
   const isGenerationActive = isAwaitingResponse || Boolean(lastMessage?.isStreaming);
   const speechBubbleContentSignature = [
@@ -3030,6 +3038,7 @@ export default function App() {
           blockedActionLabel={visibleSpeechBlockedActionLabel}
           isLoading={shouldShowAuthorThinkingState}
           anchorRef={authorBadgeRef}
+          actionMode={isExecutionInstructionState ? 'dismiss' : 'advance'}
         />
       )}
 
