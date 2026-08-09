@@ -150,17 +150,17 @@ function buildPartialBlocks(blocks: MessageBlock[], revealedWordCount: number) {
 const tutorialSteps: TutorialStep[] = [
   {
     id: 1,
-    title: "Be Specific and Clear",
+    title: "Start with a Clear Ask",
     instruction: [
-      "Let’s start with the simplest idea: when your request is vague, the AI fills in the gaps by guessing, and that often leads to less useful responses.",
-      "For this step, use the two suggested prompts below. I turned off the input field on purpose so you can focus on how the replies change."
+      "Let’s start with the first rule of using AI: it responds to what you ask, not to what you meant.",
+      "For this step, use the two suggested prompts below. I turned off the input field on purpose so you can focus on how a broad request differs from a clearer one."
     ],
     examples: [
-      "My team is remote and we want to have an end of year celebration.",
-      "Provide a list of 10 ideas for a team event for a group of remote employees to celebrate the end of the year together."
+      "Give me ideas for a team event.",
+      "Give me 5 ideas for a remote end-of-year team event for 20 coworkers."
     ],
     additionalExamples: [],
-    principle: "Specificity transforms generic responses into actionable, valuable content."
+    principle: "A clearer ask gives the AI a better chance of giving a useful answer."
     ,inputMode: 'disabled',
     completionMode: 'examples',
     requiredExampleCount: 2,
@@ -168,9 +168,9 @@ const tutorialSteps: TutorialStep[] = [
   },
   {
     id: 2,
-    title: "Provide Context",
+    title: "Give the AI Context",
     instruction: [
-      "Let’s add context next. If you do not say who the message is for, what product you mean, or what situation you are talking about, the AI has to make that up.",
+      "Let’s move to a common use case: writing. If you do not say who the message is for, what product you mean, or what situation you are talking about, the AI has to guess.",
       "Use both suggested prompts and notice what happens when you tell it who the message is for, what the product is, and what situation it should respond to."
     ],
     examples: [
@@ -178,7 +178,7 @@ const tutorialSteps: TutorialStep[] = [
       "Write a launch email for a SaaS company introducing a project management tool to small business owners who currently manage work in spreadsheets."
     ],
     additionalExamples: [],
-    principle: "Context ensures AI responses are tailored to your specific situation and constraints."
+    principle: "Context helps the AI match the response to the real situation."
     ,inputMode: 'disabled',
     completionMode: 'examples',
     requiredExampleCount: 2,
@@ -186,17 +186,17 @@ const tutorialSteps: TutorialStep[] = [
   },
   {
     id: 3,
-    title: "Define the Format",
+    title: "Ask for the Format You Need",
     instruction: [
       "Let’s build on that by asking not only for the right information, but also for the format you want it in.",
-      "Run both prompts below and compare the general response with the one that asks for a specific format."
+      "Run both prompts below and compare the general response with the one that asks for a specific format you can use right away."
     ],
     examples: [
       "Explain machine learning.",
       "Explain machine learning in 3 bullet points, each with a practical example for a business executive."
     ],
     additionalExamples: [],
-    principle: "Format specifications ensure information is delivered in the most useful and actionable structure."
+    principle: "Format makes the response easier to scan and easier to use."
     ,inputMode: 'disabled',
     completionMode: 'examples',
     requiredExampleCount: 2,
@@ -204,40 +204,40 @@ const tutorialSteps: TutorialStep[] = [
   },
   {
     id: 4,
-    title: "Explore Tone and Style",
+    title: "Refine the Reply",
     instruction: [
-      "Now the input field is open. If you have never used AI before, this is the part where you type a request and the AI responds to it.",
-      "Try your own prompt and ask for a tone or style on purpose. Use a suggested starter or write your own and notice how a few words can make the reply sound calmer, warmer, sharper, or more formal."
+      "Now the input field is open. If the first reply is close but not right, you do not need to start over. You can ask the AI to rewrite it.",
+      "Try your own prompt and ask the AI to shorten, rewrite, or change the tone of something. Use a suggested starter or write your own."
     ],
     examples: [
-      "Rewrite a status update in a calm, executive-ready tone.",
-      "Explain a product delay in a friendly, reassuring voice."
+      "Rewrite a status update so it sounds calm and professional.",
+      "Rewrite a customer reply so it sounds friendlier and shorter."
     ],
     additionalExamples: [
-      "Turn a rough customer reply into something more empathetic.",
-      "Rewrite an announcement so it sounds more direct and confident."
+      "Rewrite this explanation so it is easier for a beginner to understand.",
+      "Shorten this message to 3 sentences and keep the main point."
     ],
-    principle: "Tone and style control ensures AI communication perfectly matches your audience and brand voice."
+    principle: "A follow-up prompt helps you improve the reply instead of starting from scratch."
     ,inputMode: 'enabled',
     completionMode: 'custom-input',
     blockedActionLabel: 'Send your own prompt'
   },
   {
     id: 5,
-    title: "Use Examples and Constraints",
+    title: "Use AI for Real Work",
     instruction: [
-      "Let’s put the pieces together. Your prompt should be specific, include context, ask for a format, and add at least one useful constraint so the reply stays focused.",
-      "This is another open step. Write your own final prompt and use what you have learned."
+      "Let’s put the pieces together. Ask the AI for something you could actually use at work: a draft, a summary, ideas, or a plan.",
+      "Your prompt should say what you want, who it is for, what format you need, and any limits that matter. Then write your own final prompt."
     ],
     examples: [
       "Draft a customer update for a delayed launch in 3 bullets and keep it under 120 words.",
-      "Create 3 LinkedIn post ideas for a sustainability brand, each under 100 words, ending with a question."
+      "Summarize meeting notes into 5 action items with owners and deadlines."
     ],
     additionalExamples: [
-      "Write a recruiting email for senior designers, but keep it concise and warm.",
-      "Ask for a meeting summary with action items and owners."
+      "Create 3 ideas for a social post promoting a webinar for new managers.",
+      "Draft a short project update for executives in 4 bullets."
     ],
-    principle: "Examples and constraints provide precise control, ensuring AI delivers exactly what you need within your specific requirements."
+    principle: "The strongest prompts combine a clear task, context, format, and limits."
     ,inputMode: 'enabled',
     completionMode: 'custom-input',
     blockedActionLabel: 'Send your final prompt'
@@ -247,14 +247,14 @@ const tutorialSteps: TutorialStep[] = [
 const initialAchievements: Achievement[] = [
   {
     id: 'first-prompt',
-    title: 'Wrote your very first prompt',
+    title: 'Asked your first AI question',
     description: 'Sent your first message to the AI',
     completed: false,
     viewed: false
   },
   {
     id: 'practiced-prompting',
-    title: 'Compared broad and specific prompts',
+    title: 'Compared a broad ask with a clear ask',
     description: 'Completed the first guided comparison',
     completed: false,
     viewed: false
@@ -268,14 +268,14 @@ const initialAchievements: Achievement[] = [
   },
   {
     id: 'refined-responses',
-    title: 'Specified a clear output format',
+    title: 'Asked for a useful format',
     description: 'Completed the formatting step',
     completed: false,
     viewed: false
   },
   {
     id: 'systematic-methods',
-    title: 'Explored with your own prompt',
+    title: 'Refined a reply with your own prompt',
     description: 'Experimented in the open exploration step',
     completed: false,
     viewed: false
@@ -2130,11 +2130,20 @@ export default function App() {
       return {
         id: `ai-${Date.now()}`,
         role: 'ai',
-        content: "Sure, here are some ideas for a team event:",
+        content: "Here are some ideas for a team event:",
         blocks: [
-          { type: 'paragraph', text: 'Sure, here are some ideas for a team event:' },
-          { type: 'bullet-list', items: ['A virtual escape room', 'an online problem-solving workshop', 'a remote team-building game.'] },
-          { type: 'paragraph', text: 'What kind of activities would your team prefer?' }
+          { type: 'paragraph', text: 'Here are some ideas for a team event:' },
+          {
+            type: 'bullet-list',
+            items: [
+              'A dinner outing',
+              'A team game night',
+              'A group workshop',
+              'A casual lunch',
+              'A celebration party'
+            ]
+          },
+          { type: 'paragraph', text: 'If you want more relevant ideas, tell me the team size, whether the event is remote or in person, and what kind of atmosphere you want.' }
         ]
       };
     }
@@ -2143,20 +2152,20 @@ export default function App() {
       return {
         id: `ai-${Date.now()}`,
         role: 'ai',
-        content: 'Here are 5 ideas for a team event to celebrate the end of the year with your remote employees:',
+        content: 'Here are 5 ideas for a remote end-of-year team event for 20 coworkers:',
         blocks: [
-          { type: 'paragraph', text: 'Here are 5 ideas for a team event to celebrate the end of the year with your remote employees:' },
+          { type: 'paragraph', text: 'Here are 5 ideas for a remote end-of-year team event for 20 coworkers:' },
           {
             type: 'numbered-list',
             items: [
-              '<strong>Virtual Holiday Party:</strong> Host a virtual holiday party with festive decorations, holiday music, and holiday-themed games and activities. You can even send out holiday-themed gift boxes to employees to enjoy during the party.',
-              '<strong>Virtual Talent Show:</strong> Encourage employees to showcase their talents, whether it&apos;s singing, dancing, playing an instrument, or telling jokes.',
-              '<strong>Virtual Escape Room:</strong> Solve puzzles and riddles together as a team to escape a virtual room. This is a great way to build teamwork and communication skills.',
-              '<strong>Virtual Cooking Class:</strong> Learn how to cook a new dish together as a team. You can even have a virtual potluck afterwards where everyone shares their creations.',
-              '<strong>Virtual Game Night:</strong> Play online games together, such as Jackbox Games, Skribbl.io, or TriviaMaker.'
+              '<strong>Virtual trivia session:</strong> Run a short team trivia game with small prizes and rotating hosts.',
+              '<strong>Online game hour:</strong> Use a simple game platform that works well for a group of 20 people.',
+              '<strong>Remote tasting event:</strong> Send snacks or drinks in advance and host a shared tasting call.',
+              '<strong>Year-end recognition event:</strong> Share team wins, short shout-outs, and light awards for coworkers.',
+              '<strong>Virtual workshop:</strong> Bring in a host for an activity like drawing, cooking, or a guided class.'
             ]
           },
-          { type: 'paragraph', text: 'These are just a few ideas to get you started. The most important thing is to choose activities that your team will enjoy and that will help them feel connected to each other, even though they are working remotely.' }
+          { type: 'paragraph', text: 'Because the request names the setting, the event goal, and the group size, the ideas are more specific and easier to use.' }
         ]
       };
     }
@@ -2219,10 +2228,10 @@ export default function App() {
       return {
         id: `ai-${Date.now()}`,
         role: 'ai',
-        content: 'Here is a tone-adjusted version.',
+        content: 'Here is a revised version.',
         blocks: [
-          { type: 'paragraph', text: 'Nice move. Asking for tone and style gives the response a clearer voice and makes it easier to use in a real setting.' },
-          { type: 'paragraph', text: 'When you experiment here, notice how words like calm, direct, warm, or executive-ready shape the message differently.' }
+          { type: 'paragraph', text: 'Here is a revised version based on your request. This is a common way to use AI: ask for a draft, then ask it to rewrite, shorten, or change the tone.' },
+          { type: 'paragraph', text: 'When you experiment here, notice how small follow-up instructions change the wording, length, and style of the reply.' }
         ]
       };
     }
@@ -2231,10 +2240,10 @@ export default function App() {
       return {
         id: `ai-${Date.now()}`,
         role: 'ai',
-        content: 'This prompt combines multiple principles well.',
+        content: 'This prompt combines the main ideas well.',
         blocks: [
-          { type: 'paragraph', text: 'This is a strong final prompt. It combines specificity, context, formatting, and constraints, which makes the response easier to trust and easier to use.' },
-          { type: 'paragraph', text: 'That is the core pattern to carry forward when you prompt for real work.' }
+          { type: 'paragraph', text: 'This is a strong final prompt. It tells the AI what you want, who it is for, what format to use, and what limits to follow.' },
+          { type: 'paragraph', text: 'That is the core pattern to use when you ask AI to help with real work.' }
         ]
       };
     }
@@ -2312,8 +2321,8 @@ export default function App() {
     if (currentStep === 1 && messageContent === tutorialSteps[0].examples[0]) {
       return {
         body: [
-          'This answer may sound reasonable, but notice how much it had to invent on its own.',
-          'When a prompt is open-ended, the AI starts guessing. Sometimes that works. Sometimes it confidently wanders into the shrubbery.'
+          'This answer is not wrong, but it is generic because the request is broad.',
+          'When your request is too open-ended, the AI makes guesses about what you want, and those guesses often do not match what you expected.'
         ],
         actionLabel: 'Next'
       };
@@ -2322,8 +2331,8 @@ export default function App() {
     if (currentStep === 1 && messageContent === tutorialSteps[0].examples[1]) {
       return {
         body: [
-          'This version gives the AI a clearer job: how many ideas, what kind of event, and who it is for.',
-          'Once the job is clear, the answer usually gets more useful and a lot less magical in the wrong ways.'
+          'This version gives the AI a clearer request: how many ideas you want, what kind of event this is, and who it is for.',
+          'Once the request is clearer, the response is usually more useful and closer to what you expected.'
         ],
         actionLabel: 'Next'
       };
@@ -2333,7 +2342,7 @@ export default function App() {
       return {
         body: [
           'This prompt can produce something usable, but it still leaves the AI guessing who the message is for and what is being launched.',
-          'Now compare it with the second prompt and watch how a little setup saves the AI from making heroic assumptions.'
+          'Now compare it with the second prompt and notice how extra context changes the language and focus of the response.'
         ],
         actionLabel: 'Next'
       };
@@ -2343,7 +2352,7 @@ export default function App() {
       return {
         body: [
           'This version gives the AI a target audience, a product, and a problem those people already know.',
-          'That extra context gives the answer less room to wander and more reason to sound like it belongs in the real world.'
+          'That extra context gives the response less room to drift and makes it easier for the AI to match the situation.'
         ],
         actionLabel: 'Next'
       };
@@ -2353,7 +2362,7 @@ export default function App() {
       return {
         body: [
           'The answer may be fine, but it is still doing extra work for you because you have to reorganize it yourself.',
-          'Run the second prompt and notice how asking for a format turns the AI into less of a rambler and more of an assistant.'
+          'Run the second prompt and notice how asking for a format makes the response easier to scan and use right away.'
         ],
         actionLabel: 'Next'
       };
@@ -2363,7 +2372,7 @@ export default function App() {
       return {
         body: [
           'This prompt asks for a structure and a target audience, so the result is easier to scan and easier to use.',
-          'A tiny instruction about format can have an oddly large effect. AI is like that.'
+          'A small instruction about format can make a large difference in how useful the response is.'
         ],
         actionLabel: 'Next'
       };
@@ -2372,8 +2381,8 @@ export default function App() {
     if (currentStep === 4) {
       return {
         body: [
-          'Good. This is the part where you learn by trying things and watching what changes.',
-          'Keep testing how tone and style words steer the result. You are not breaking anything, so this is an excellent time to be curious.'
+          'Good. This step teaches another core AI habit: you can improve a reply by following up instead of starting over.',
+          'Keep testing how words like shorter, friendlier, clearer, or more formal affect the result, then continue when you are ready.'
         ],
         actionLabel: 'Continue'
       };
@@ -2382,8 +2391,8 @@ export default function App() {
     if (currentStep === 5) {
       return {
         body: [
-          'That final prompt pulls the main ideas together into one clear instruction.',
-          'You have now done the whole thing: clearer task, better context, cleaner format, and a few guardrails so the AI does not get too adventurous.'
+          'That final prompt pulls the main ideas together into one clear request.',
+          'You have now used the core pattern for working with AI: say what you want, add context, ask for a format, and include useful limits.'
         ],
         actionLabel: 'Complete Tutorial'
       };
