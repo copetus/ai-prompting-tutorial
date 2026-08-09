@@ -337,16 +337,20 @@ html {
 @keyframes achievement-banner {
   0% {
     opacity: 0;
-    transform: translateY(-12px);
+    transform: scale(0.965);
   }
-  12%,
-  82% {
+  14% {
     opacity: 1;
-    transform: translateY(0);
+    transform: scale(1.012);
+  }
+  24%,
+  78% {
+    opacity: 1;
+    transform: scale(1);
   }
   100% {
     opacity: 0;
-    transform: translateY(-10px);
+    transform: scale(0.972);
   }
 }
 
@@ -611,6 +615,8 @@ html {
 
 .animate-achievement-banner {
   animation: achievement-banner 3s ease-in-out forwards;
+  transform-origin: 50% 50%;
+  opacity: 0;
 }
 
 .animate-popover-enter {

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { DotLottieReact } from "@lottiefiles/dotlottie-react";
 import svgPaths from "./imports/svg-ox7gclqi1v";
 import authorProfile from "./imports/author-profile.png";
+import oreillyLogo from "./imports/logo-oreilly.svg";
 import sparkleAvatarBase from "./imports/sparkles-avatar-base.json?raw";
 import confettiAnimation from "./imports/Confetti-01.lottie?url";
 import { Button } from './components/ui/button';
@@ -594,7 +595,7 @@ function SpeechBubble({ instruction, onNext, onClose, currentStep, totalSteps, a
   const popoverWidth = isLoading ? 0 : 300;
   const resolvedActionLabel =
     actionMode === 'dismiss'
-      ? 'Got it'
+      ? currentStep === totalSteps ? 'Ok' : 'Got it'
       : actionLabel ?? (currentStep === 1 ? 'Get Started!' : currentStep < totalSteps ? 'Next' : 'Complete Tutorial');
   const position = useAnchoredPopoverPosition(anchorRef, {
     width: popoverWidth,
@@ -942,7 +943,7 @@ function Conversation({
                   className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'} transition-opacity duration-200`}
                 >
                   {message.role === 'user' ? (
-                    <div className="app-accent-bg max-w-[62%] rounded-[16px] px-4 py-4 text-white">
+                    <div className="max-w-[62%] rounded-[16px] bg-[color:var(--accent)] px-4 py-4 text-[color:var(--accent-foreground)]">
                       <p className="text-[16px] leading-[1.38] tracking-[-0.01em]">{message.content}</p>
                     </div>
                   ) : (
@@ -996,14 +997,14 @@ function Conversation({
                 {visibleExamples.map((example, index) => (
                   <Card
                     key={`example-${index}-${example.slice(0, 20).replace(/\s+/g, '-')}`}
-                    className={`inline-flex w-fit max-w-full rounded-[18px] border border-dashed app-accent-border bg-white/88 px-4 py-3 backdrop-blur-sm transition-all duration-200 ${areSuggestionsDisabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:-translate-y-0.5 app-accent-soft-hover'}`}
+                    className={`inline-flex w-fit max-w-full rounded-[18px] border border-dashed border-[#dde1ea] bg-white/88 px-4 py-3 backdrop-blur-sm transition-all duration-200 ${areSuggestionsDisabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:-translate-y-0.5 hover:bg-[#f6f7fa]'}`}
                     onClick={() => {
                       if (!areSuggestionsDisabled) {
                         onExampleClick(example);
                       }
                     }}
                   >
-                    <p className="app-accent-ink text-[16px] font-medium leading-[1.35]">
+                    <p className="text-[16px] font-medium leading-[1.35] text-[#636975]">
                       {example}
                     </p>
                   </Card>
@@ -1150,6 +1151,7 @@ function HelpPopover({ anchorRef, onTakeTour }: HelpPopoverProps) {
 interface AchievementToastProps {
   achievement: Achievement;
   onComplete: () => void;
+  inputFieldRef: React.RefObject<HTMLDivElement>;
 }
 
 interface CompletionModalProps {
@@ -1247,7 +1249,9 @@ function AchievementConfetti({ onComplete }: { onComplete: () => void }) {
   );
 }
 
-function AchievementToast({ achievement, onComplete }: AchievementToastProps) {
+function AchievementToast({ achievement, onComplete, inputFieldRef }: AchievementToastProps) {
+  const [bottomOffset, setBottomOffset] = useState(140);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       onComplete();
@@ -1256,15 +1260,35 @@ function AchievementToast({ achievement, onComplete }: AchievementToastProps) {
     return () => clearTimeout(timer);
   }, [onComplete]);
 
+  useEffect(() => {
+    const updatePosition = () => {
+      const inputEl = inputFieldRef.current;
+      if (!inputEl) return;
+
+      const inputRect = inputEl.getBoundingClientRect();
+      setBottomOffset(window.innerHeight - inputRect.top + 24);
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+    };
+  }, [inputFieldRef]);
+
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-28 z-[10000] flex justify-center px-6">
-      <div className="animate-achievement-banner inline-flex max-w-[min(560px,calc(100vw-48px))] items-center gap-4 rounded-full bg-[#dff8d4] px-6 py-4 text-[#1e2419] shadow-[0_10px_24px_rgba(74,173,55,0.16)]">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center text-[#3fb433]">
-          <svg className="h-9 w-9" fill="none" viewBox="0 0 24 24">
+    <div
+      className="pointer-events-none fixed inset-x-0 z-[10000] flex justify-center px-6"
+      style={{ bottom: `${bottomOffset}px` }}
+    >
+      <div className="animate-achievement-banner inline-flex max-w-[min(560px,calc(100vw-48px))] items-center gap-1 rounded-full bg-[#eef8e9] px-2 py-1 text-[#302f2a] shadow-[0_10px_24px_rgba(74,173,55,0.12)]">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center text-[#4fbd3e]">
+          <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24">
             <path d={svgPaths.p3652d000} fill="currentColor" />
           </svg>
         </div>
-        <p className="text-[16px] font-medium tracking-[-0.02em] text-[#1f2519]">
+        <p className="pr-2 text-[16px] font-medium tracking-[-0.02em] text-[#302f2a]">
           {achievement.title}
         </p>
       </div>
@@ -1279,8 +1303,13 @@ function LibraryHeader({ className = "" }: { className?: string }) {
   return (
     <div className={`fixed inset-x-0 top-0 z-[120] px-10 pt-7 ${className}`}>
       <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-8">
-        <div className="min-w-fit text-[38px] font-semibold tracking-[-0.08em] text-[#d11f1f]">
-          O&apos;REILLY
+        <div className={`${widgetClassName} min-w-fit`}>
+          <img
+            src={oreillyLogo}
+            alt="O'Reilly"
+            className="h-7 w-7 translate-x-[2px] object-contain"
+            draggable={false}
+          />
         </div>
         <div className="flex min-w-0 flex-1 items-center justify-center">
           <div className="flex w-full max-w-[840px] items-center gap-4 rounded-full border border-[#cfd3df] bg-white/94 px-5 py-3 shadow-[0_12px_28px_rgba(48,47,42,0.06)]">
@@ -1513,6 +1542,8 @@ function ContentLibraryPage({
 }) {
   const featuredLesson = lessons.find((lesson) => lesson.featured) ?? lessons[0];
   const remainingLessons = lessons.filter((lesson) => lesson.id !== featuredLesson.id);
+  const primaryGridLessons = remainingLessons.slice(0, 3);
+  const secondaryGridLessons = remainingLessons.slice(3);
 
   return (
     <div className="relative isolate min-h-screen bg-white">
@@ -1531,10 +1562,10 @@ function ContentLibraryPage({
                 </p>
             </div>
             <div className="grid auto-rows-fr gap-6 md:grid-cols-2 xl:grid-cols-3">
-              <div className="md:col-span-2 xl:col-span-3">
+              <div className="md:col-span-2 xl:col-span-2">
                 <LessonCard lesson={featuredLesson} onClick={onOpenTutorial} />
               </div>
-              {remainingLessons.slice(0, 3).map((lesson) => (
+              {primaryGridLessons.map((lesson) => (
                 <LessonCard key={lesson.id} lesson={lesson} />
               ))}
             </div>
@@ -1550,7 +1581,7 @@ function ContentLibraryPage({
               </p>
             </div>
             <div className="grid auto-rows-fr gap-6 md:grid-cols-2 xl:grid-cols-3">
-              {remainingLessons.slice(3).map((lesson) => (
+              {secondaryGridLessons.map((lesson) => (
                 <LessonCard key={lesson.id} lesson={lesson} />
               ))}
             </div>
@@ -2041,7 +2072,6 @@ export default function App() {
   const visibleSpeechBlockedActionLabel = hasStartedTutorial ? currentTutorialStep?.blockedActionLabel : undefined;
   const isExecutionInstructionState =
     hasStartedTutorial &&
-    !guideMessage?.actionLabel &&
     Boolean(currentTutorialStep) &&
     !canAdvanceTutorialStep;
   const shouldShowAuthorThinkingState = isAuthorPopoverLoading || isDebugAuthorPopoverThinking;
@@ -3054,6 +3084,7 @@ export default function App() {
         <AchievementToast
           achievement={showAchievementToast}
           onComplete={() => setShowAchievementToast(null)}
+          inputFieldRef={inputFieldRef}
         />
       )}
 
