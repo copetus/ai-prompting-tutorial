@@ -351,19 +351,26 @@ const libraryLessons: LibraryLesson[] = [
 function HeaderSkeleton() {
   return (
     <div className="fixed top-0 left-0 right-0 z-60">
-      <div className="flex items-center justify-between px-4 py-3">
-        <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between px-4 py-3 max-[480px]:relative max-[480px]:justify-center max-[480px]:px-4 max-[480px]:py-5">
+        <div className="flex flex-col gap-2 max-[480px]:hidden">
           <div className="skeleton animate-shimmer" style={{ width: '400px', height: '36px' }} />
           <div className="flex items-center gap-2">
             <div className="skeleton animate-shimmer" style={{ width: '120px', height: '24px' }} />
             <div className="skeleton animate-shimmer" style={{ width: '80px', height: '24px' }} />
           </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="hidden items-center gap-4 max-[480px]:flex">
+          <div className="skeleton animate-shimmer rounded-full w-12 h-12" />
+          <div className="skeleton animate-shimmer rounded-full w-24 h-24" />
+        </div>
+        <div className="flex items-center gap-4 max-[480px]:hidden">
           <div className="skeleton animate-shimmer rounded-full w-10 h-10" />
           <div className="skeleton animate-shimmer rounded-full w-10 h-10" />
           <div className="skeleton animate-shimmer rounded-full w-10 h-10" />
           <div className="skeleton animate-shimmer rounded-full w-10 h-10" />
+        </div>
+        <div className="hidden max-[480px]:absolute max-[480px]:right-4 max-[480px]:top-5 max-[480px]:block">
+          <div className="skeleton animate-shimmer rounded-full w-12 h-12" />
         </div>
       </div>
     </div>
@@ -1629,6 +1636,7 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
   const achievementsTriggerRef = useRef<HTMLButtonElement>(null);
   const helpPanelRef = useRef<HTMLDivElement>(null);
   const helpTriggerRef = useRef<HTMLButtonElement>(null);
+  const handleMobileControlsClick = () => {};
 
   const handleToggleAchievements = () => {
     onDismissAuthorPopover();
@@ -1706,24 +1714,24 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
   }, [isHelpOpen]);
 
   return (
-    <div className={`fixed inset-x-0 top-0 px-14 pt-7 pointer-events-auto ${isAchievementsOpen ? 'z-[240]' : 'z-[200]'} ${className}`}>
-      <div className="flex items-start justify-between gap-8">
-        <div className="flex items-start gap-7">
+    <div className={`fixed inset-x-0 top-0 px-14 pt-7 pointer-events-auto max-[480px]:px-4 max-[480px]:pt-5 ${isAchievementsOpen ? 'z-[240]' : 'z-[200]'} ${className}`}>
+      <div className="flex items-start justify-between gap-8 max-[480px]:relative max-[480px]:justify-center">
+        <div className="flex items-start gap-7 max-[480px]:items-center max-[480px]:gap-4">
           <button
             onClick={() => {
               onDismissAuthorPopover();
               onClose();
             }}
-            className={`mt-2 ${circularControlClassName}`}
+            className={`mt-2 max-[480px]:mt-0 ${circularControlClassName}`}
             type="button"
           >
             <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24">
               <path d={svgPaths.p3fd9e500} fill="currentColor" />
             </svg>
           </button>
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-2 max-[480px]:items-center max-[480px]:gap-4">
             <AuthorBadge onClick={onAuthorClick} buttonRef={authorBadgeRef} isNudging={authorNeedsAttention} showPulse={authorShowPulse} />
-            <div className="flex flex-col gap-2 pt-1">
+            <div className="flex flex-col gap-2 pt-1 max-[480px]:hidden">
               <div className="inline-flex max-w-fit items-center gap-2 rounded-[18px] bg-[#eef0f5] px-4 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
                 <span className="text-[16px] font-semibold tracking-[-0.03em] text-[#302f2a]">
                   Intro to prompting
@@ -1742,7 +1750,7 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2 pt-2">
+        <div className="flex items-center gap-2 pt-2 max-[480px]:hidden">
           <div className={`relative ${isAchievementsOpen ? 'z-[230]' : ''}`}>
             <button
               ref={achievementsTriggerRef}
@@ -1812,6 +1820,21 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
             <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24">
               <path
                 d="M17.65 6.35C16.2 4.9 14.21 4 12 4C7.58 4 4.01 7.58 4.01 12C4.01 16.42 7.58 20 12 20C15.73 20 18.84 17.45 19.73 14H17.65C16.82 16.33 14.6 18 12 18C8.69 18 6.01 15.31 6.01 12C6.01 8.69 8.69 6 12 6C13.66 6 15.14 6.69 16.22 7.78L13 11H20V4L17.65 6.35Z"
+                fill="currentColor"
+              />
+            </svg>
+          </button>
+        </div>
+        <div className="hidden max-[480px]:absolute max-[480px]:right-0 max-[480px]:top-0 max-[480px]:block">
+          <button
+            onClick={handleMobileControlsClick}
+            className={circularControlClassName}
+            type="button"
+            aria-label="Mobile controls"
+          >
+            <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24">
+              <path
+                d="M11 18H13V16H11V18ZM12 6C10.9 6 10 6.9 10 8H8C8 5.79 9.79 4 12 4C14.21 4 16 5.79 16 8C16 9.93 14.64 10.85 13.71 11.48C13.01 11.95 12.5 12.3 12.5 13H10.5C10.5 11.26 11.72 10.44 12.62 9.84C13.4 9.32 14 8.92 14 8C14 6.9 13.1 6 12 6Z"
                 fill="currentColor"
               />
             </svg>
