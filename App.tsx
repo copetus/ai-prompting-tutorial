@@ -7,7 +7,7 @@ import sparkleAvatarBase from "./imports/sparkles-avatar-base.json?raw";
 import confettiAnimation from "./imports/Confetti-01.lottie?url";
 import { Button } from './components/ui/button';
 import { Card } from './components/ui/card';
-import { Input } from './components/ui/input';
+import { Textarea } from './components/ui/textarea';
 
 interface TutorialStep {
   id: number;
@@ -787,7 +787,7 @@ function Conversation({
     autoScrollActivityRef.current = true;
     window.setTimeout(() => {
       autoScrollActivityRef.current = false;
-    }, 140);
+    }, 220);
   };
 
   useEffect(() => {
@@ -866,52 +866,50 @@ function Conversation({
   }, [autoScrollEnabled, suggestionsKey, lastMessage?.id, inputFieldRef, scrollContainerRef, visibleExamples.length]);
 
   useEffect(() => {
-    if (!autoScrollEnabled || !isAwaitingResponse) return;
+    if (!autoScrollEnabled || (!isAwaitingResponse && !lastMessage?.isStreaming)) return;
 
     const scrollContainer = scrollContainerRef.current;
-    const loadingEl = loadingPlaceholderRef.current;
-    const inputEl = inputFieldRef.current;
-    if (!scrollContainer || !loadingEl || !inputEl) return;
+    if (!scrollContainer) return;
 
-    const revealLoadingPlaceholder = () => {
-      const loadingRect = loadingEl.getBoundingClientRect();
-      const inputRect = inputEl.getBoundingClientRect();
-      const desiredBottom = inputRect.top - revealClearance;
-      const overlap = loadingRect.bottom - desiredBottom;
+    let frameId = 0;
 
-      if (overlap > 0) {
-        markProgrammaticScroll();
-        scrollContainer.scrollBy({ top: overlap, behavior: 'smooth' });
+    const followGenerationToBottom = () => {
+      const activeGenerationEl =
+        lastMessage?.isStreaming
+          ? messageRefs.current[messages.length - 1]
+          : isAwaitingResponse
+            ? loadingPlaceholderRef.current
+            : null;
+
+      const currentScrollContainer = scrollContainerRef.current;
+      if (!autoScrollEnabled || !activeGenerationEl || !currentScrollContainer) {
+        return;
       }
+
+      const maxScrollTop =
+        currentScrollContainer.scrollHeight - currentScrollContainer.clientHeight;
+      const remainingDistance = maxScrollTop - currentScrollContainer.scrollTop;
+
+      if (remainingDistance > 1) {
+        markProgrammaticScroll();
+        currentScrollContainer.scrollTo({ top: maxScrollTop, behavior: 'auto' });
+      }
+
+      frameId = window.requestAnimationFrame(followGenerationToBottom);
     };
 
-    const timer = window.setTimeout(revealLoadingPlaceholder, 80);
-    return () => window.clearTimeout(timer);
-  }, [autoScrollEnabled, isAwaitingResponse, inputFieldRef, lastMessage?.id, scrollContainerRef]);
-
-  useEffect(() => {
-    if (!autoScrollEnabled || !lastMessage?.isStreaming) return;
-
-    const scrollContainer = scrollContainerRef.current;
-    const streamingMessageEl = messageRefs.current[messages.length - 1];
-    const inputEl = inputFieldRef.current;
-    if (!scrollContainer || !streamingMessageEl || !inputEl) return;
-
-    const revealStreamingMessage = () => {
-      const messageRect = streamingMessageEl.getBoundingClientRect();
-      const inputRect = inputEl.getBoundingClientRect();
-      const desiredBottom = inputRect.top - revealClearance;
-      const overlap = messageRect.bottom - desiredBottom;
-
-      if (overlap > 0) {
-        markProgrammaticScroll();
-        scrollContainer.scrollBy({ top: overlap, behavior: 'auto' });
-      }
-    };
-
-    const frameId = window.requestAnimationFrame(revealStreamingMessage);
+    frameId = window.requestAnimationFrame(followGenerationToBottom);
     return () => window.cancelAnimationFrame(frameId);
-  }, [autoScrollEnabled, lastMessage?.blocks, lastMessage?.id, lastMessage?.isStreaming, messages.length, inputFieldRef, scrollContainerRef]);
+  }, [
+    autoScrollEnabled,
+    isAwaitingResponse,
+    lastMessage?.blocks,
+    lastMessage?.id,
+    lastMessage?.isStreaming,
+    messages.length,
+    inputFieldRef,
+    scrollContainerRef,
+  ]);
 
   return (
     <div className="flex min-h-[calc(100vh-250px)] flex-col pb-8 pt-12">
@@ -1892,17 +1890,43 @@ interface InputFieldProps {
 
 function InputField({ value, onChange, onSend, tokenCount, inputFieldRef, tokenInfoRef, onTokenInfoClick, disabled = false }: InputFieldProps) {
   const hasInput = value.trim().length > 0;
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  useEffect(() => {
+    const textareaEl = textareaRef.current;
+    if (!textareaEl) return;
+
+    textareaEl.style.height = '0px';
+
+    const computedStyle = window.getComputedStyle(textareaEl);
+    const lineHeight = Number.parseFloat(computedStyle.lineHeight) || 24;
+    const paddingTop = Number.parseFloat(computedStyle.paddingTop) || 0;
+    const paddingBottom = Number.parseFloat(computedStyle.paddingBottom) || 0;
+    const borderTop = Number.parseFloat(computedStyle.borderTopWidth) || 0;
+    const borderBottom = Number.parseFloat(computedStyle.borderBottomWidth) || 0;
+    const contentHeight = textareaEl.scrollHeight;
+    const maxHeight = lineHeight * 10 + paddingTop + paddingBottom + borderTop + borderBottom;
+    const nextHeight = Math.min(contentHeight, maxHeight);
+    const collapsedHeight = lineHeight + paddingTop + paddingBottom + borderTop + borderBottom;
+
+    textareaEl.style.height = `${nextHeight}px`;
+    textareaEl.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden';
+    setIsExpanded(contentHeight > collapsedHeight + 2);
+  }, [value, disabled]);
 
   return (
     <div ref={inputFieldRef} className="mx-auto w-full max-w-[660px] space-y-3">
       <div className={`relative rounded-[24px] border px-4 py-0 shadow-[0_10px_24px_rgba(78,88,108,0.06)] backdrop-blur-sm ${disabled ? 'cursor-not-allowed border-[#e5e6ec] bg-[#f4f4f7]' : 'border-[#cfd3df] bg-white/92'}`}>
-        <div className="flex items-center gap-3">
-          <Input
+        <div className="relative">
+          <Textarea
+            ref={textareaRef}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={disabled ? "Input temporarily disabled" : "Send a message"}
             disabled={disabled}
-            className={`h-auto flex-1 border-none bg-transparent px-0 py-4 text-[16px] shadow-none placeholder:text-[#a0a0aa] focus-visible:ring-0 ${disabled ? 'text-[#a9abb4]' : 'text-[#302f2a]'}`}
+            rows={1}
+            className={`max-h-[calc(1.5em*10+32px)] min-h-[40px] w-full border-none bg-transparent px-0 py-4 text-[16px] leading-[1.5] shadow-none placeholder:text-[#a0a0aa] focus-visible:ring-0 md:text-[16px] ${isExpanded ? 'pb-14 pr-0' : 'pr-12'} ${disabled ? 'text-[#a9abb4]' : 'text-[#302f2a]'}`}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -1910,43 +1934,45 @@ function InputField({ value, onChange, onSend, tokenCount, inputFieldRef, tokenI
               }
             }}
           />
-          <button
-            onClick={onSend}
-            disabled={disabled || !hasInput}
-            className={`flex h-[32px] w-[32px] shrink-0 translate-x-[4px] items-center justify-center rounded-full transition-colors ${
-              disabled
-                ? 'cursor-not-allowed bg-transparent text-[#44443E]'
-                : hasInput
-                  ? 'app-accent-bg app-accent-bg-hover text-white'
-                  : 'bg-[#ececf2] text-[#4E4D47] hover:bg-[#e2e3ea]'
-            }`}
-          >
-            {disabled ? (
-              <svg className="h-[24px] w-[24px]" fill="none" viewBox="0 0 24 24">
-                <path
-                  d="M12 2C6.48 2 2 6.48 2 12S6.48 22 12 22S22 17.52 22 12S17.52 2 12 2ZM4 12C4 7.58 7.58 4 12 4C13.85 4 15.55 4.63 16.9 5.69L5.69 16.9C4.63 15.55 4 13.85 4 12ZM12 20C10.15 20 8.45 19.37 7.1 18.31L18.31 7.1C19.37 8.45 20 10.15 20 12C20 16.42 16.42 20 12 20Z"
-                  fill="currentColor"
-                />
-              </svg>
-            ) : (
-              <svg className="h-[24px] w-[24px]" fill="none" viewBox="0 0 24 24">
-                <path
-                  d="M12 18V6"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeWidth="2.2"
-                />
-                <path
-                  d="M7 11L12 6L17 11"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2.2"
-                />
-              </svg>
-            )}
-          </button>
         </div>
+        <button
+          onClick={onSend}
+          disabled={disabled || !hasInput}
+          className={`absolute right-4 flex h-[32px] w-[32px] items-center justify-center rounded-full transition-[background-color,color,top,bottom,transform] duration-200 ${
+            isExpanded ? 'bottom-4 translate-x-[4px]' : 'top-1/2 -translate-y-1/2 translate-x-[4px]'
+          } ${
+            disabled
+              ? 'cursor-not-allowed bg-transparent text-[#44443E]'
+              : hasInput
+                ? 'app-accent-bg app-accent-bg-hover text-white'
+                : 'bg-[#ececf2] text-[#4E4D47] hover:bg-[#e2e3ea]'
+          }`}
+        >
+          {disabled ? (
+            <svg className="h-[24px] w-[24px]" fill="none" viewBox="0 0 24 24">
+              <path
+                d="M12 2C6.48 2 2 6.48 2 12S6.48 22 12 22S22 17.52 22 12S17.52 2 12 2ZM4 12C4 7.58 7.58 4 12 4C13.85 4 15.55 4.63 16.9 5.69L5.69 16.9C4.63 15.55 4 13.85 4 12ZM12 20C10.15 20 8.45 19.37 7.1 18.31L18.31 7.1C19.37 8.45 20 10.15 20 12C20 16.42 16.42 20 12 20Z"
+                fill="currentColor"
+              />
+            </svg>
+          ) : (
+            <svg className="h-[24px] w-[24px]" fill="none" viewBox="0 0 24 24">
+              <path
+                d="M12 18V6"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeWidth="2.2"
+              />
+              <path
+                d="M7 11L12 6L17 11"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2.2"
+              />
+            </svg>
+          )}
+        </button>
       </div>
       <div className="flex items-center justify-center gap-2 text-[14px] tracking-[-0.01em]">
         <span className="text-[#9b9da7]">Tokens used</span>

@@ -337,20 +337,32 @@ html {
 @keyframes achievement-banner {
   0% {
     opacity: 0;
-    transform: scale(0.965);
+    transform: scale(0.82);
   }
-  14% {
+  18% {
     opacity: 1;
-    transform: scale(1.012);
+    transform: scale(1.085);
   }
-  24%,
-  78% {
+  30% {
+    opacity: 1;
+    transform: scale(0.985);
+  }
+  38%,
+  70% {
     opacity: 1;
     transform: scale(1);
   }
+  82% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  90% {
+    opacity: 1;
+    transform: scale(0.965);
+  }
   100% {
     opacity: 0;
-    transform: scale(0.972);
+    transform: scale(0.84);
   }
 }
 
@@ -614,9 +626,10 @@ html {
 }
 
 .animate-achievement-banner {
-  animation: achievement-banner 3s ease-in-out forwards;
+  animation: achievement-banner 3s cubic-bezier(0.22, 0.75, 0.3, 1) forwards;
   transform-origin: 50% 50%;
   opacity: 0;
+  will-change: transform, opacity;
 }
 
 .animate-popover-enter {
