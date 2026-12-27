@@ -461,13 +461,17 @@ function AuthorBadge({
         className={`pointer-events-auto relative h-24 w-24 cursor-pointer rounded-full bg-white transition-transform duration-150 hover:scale-[1.02] active:scale-[0.96] ${isNudging ? 'animate-author-avatar-nudge' : ''}`}
       >
         <div className="app-accent-ring absolute inset-0 rounded-full border-[3px]" />
-        <div className="absolute inset-[2px] overflow-hidden rounded-full bg-white">
-          <img
-            src={authorPortraits[expression]}
-            alt="Author profile"
-            className="h-full w-full object-cover"
-            draggable={false}
-          />
+        {/* Blend only the portraits so the white button doesn't show through mid-fade. */}
+        <div className="absolute inset-[2px] isolate overflow-hidden rounded-full">
+          {Object.entries(authorPortraits).map(([name, src]) => (
+            <img
+              key={name}
+              src={src}
+              alt={name === expression ? 'Author profile' : ''}
+              className={`absolute inset-0 h-full w-full object-cover mix-blend-plus-lighter transition-opacity duration-[180ms] ease-in-out motion-reduce:transition-none ${name === expression ? 'opacity-100' : 'opacity-0'}`}
+              draggable={false}
+            />
+          ))}
         </div>
       </button>
     </div>
