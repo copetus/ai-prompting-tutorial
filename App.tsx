@@ -2,6 +2,10 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { DotLottieReact } from "@lottiefiles/dotlottie-react";
 import svgPaths from "./imports/svg-ox7gclqi1v";
 import authorProfile from "./imports/author-avatar.webp";
+import authorCurious from "./imports/author-curious.webp";
+import authorThoughtful from "./imports/author-thoughtful.webp";
+import authorEncouraging from "./imports/author-encouraging.webp";
+import authorCelebrating from "./imports/author-celebrating.webp";
 import oreillyLogo from "./imports/logo-oreilly.svg";
 import sparkleAvatarBase from "./imports/sparkles-avatar-base.json?raw";
 import confettiAnimation from "./imports/Confetti-01.lottie?url";
@@ -9,9 +13,21 @@ import { Button } from './components/ui/button';
 import { Card } from './components/ui/card';
 import { Textarea } from './components/ui/textarea';
 
+const authorPortraits = {
+  welcome: authorProfile,
+  curious: authorCurious,
+  thoughtful: authorThoughtful,
+  encouraging: authorEncouraging,
+  celebrating: authorCelebrating,
+};
+
+type AuthorExpression = keyof typeof authorPortraits;
+type InstructionExpression = Exclude<AuthorExpression, 'thoughtful'>;
+
 interface TutorialStep {
   id: number;
   title: string;
+  expression: InstructionExpression;
   instruction: string[];
   examples: string[];
   additionalExamples: string[];
@@ -53,6 +69,7 @@ interface ChatMessage {
 }
 
 interface GuideMessage {
+  expression: InstructionExpression;
   body: string[];
   actionLabel?: string;
 }
@@ -152,6 +169,7 @@ const tutorialSteps: TutorialStep[] = [
   {
     id: 1,
     title: "Start with a Clear Ask",
+    expression: 'curious',
     instruction: [
       "Let’s start with the first rule of using AI: it responds to what you ask, not to what you meant.",
       "For this step, use the two suggested prompts below. I turned off the input field on purpose so you can focus on how a broad request differs from a clearer one."
@@ -170,6 +188,7 @@ const tutorialSteps: TutorialStep[] = [
   {
     id: 2,
     title: "Give the AI Context",
+    expression: 'welcome',
     instruction: [
       "Let’s move to a common use case: writing. If you do not say who the message is for, what product you mean, or what situation you are talking about, the AI has to guess.",
       "Use both suggested prompts and notice what happens when you tell it who the message is for, what the product is, and what situation it should respond to."
@@ -188,6 +207,7 @@ const tutorialSteps: TutorialStep[] = [
   {
     id: 3,
     title: "Ask for the Format You Need",
+    expression: 'curious',
     instruction: [
       "Let’s build on that by asking not only for the right information, but also for the format you want it in.",
       "Run both prompts below and compare the general response with the one that asks for a specific format you can use right away."
@@ -206,6 +226,7 @@ const tutorialSteps: TutorialStep[] = [
   {
     id: 4,
     title: "Refine the Reply",
+    expression: 'encouraging',
     instruction: [
       "Now the input field is open. If the first reply is close but not right, you do not need to start over. You can ask the AI to rewrite it.",
       "Try your own prompt and ask the AI to shorten, rewrite, or change the tone of something. Use a suggested starter or write your own."
@@ -226,6 +247,7 @@ const tutorialSteps: TutorialStep[] = [
   {
     id: 5,
     title: "Use AI for Real Work",
+    expression: 'welcome',
     instruction: [
       "Let’s put the pieces together. Ask the AI for something you could actually use at work: a draft, a summary, ideas, or a plan.",
       "Your prompt should say what you want, who it is for, what format you need, and any limits that matter. Then write your own final prompt."
@@ -412,11 +434,13 @@ function InputFieldSkeleton() {
 }
 
 function AuthorBadge({
+  expression,
   onClick,
   buttonRef,
   isNudging = false,
   showPulse = false,
 }: {
+  expression: AuthorExpression;
   onClick: () => void;
   buttonRef?: React.RefObject<HTMLButtonElement | null>;
   isNudging?: boolean;
@@ -439,7 +463,7 @@ function AuthorBadge({
         <div className="app-accent-ring absolute inset-0 rounded-full border-[3px]" />
         <div className="absolute inset-[2px] overflow-hidden rounded-full bg-white">
           <img
-            src={authorProfile}
+            src={authorPortraits[expression]}
             alt="Author profile"
             className="h-full w-full object-cover"
             draggable={false}
@@ -1647,7 +1671,8 @@ function ViewTransitionOverlay({ mode }: { mode: Exclude<ViewTransitionMode, 'id
   );
 }
 
-function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover, tutorialCompleted, achievements, onViewAchievements, authorBadgeRef, authorNeedsAttention = false, authorShowPulse = false, className = "" }: { 
+function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover, tutorialCompleted, achievements, onViewAchievements, authorBadgeRef, authorExpression, authorNeedsAttention = false, authorShowPulse = false, className = "" }: {
+  authorExpression: AuthorExpression;
   onClose: () => void; 
   onRestart: () => void; 
   onAuthorClick: () => void;
@@ -1763,7 +1788,13 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
             </svg>
           </button>
           <div className="flex items-start gap-2 max-[480px]:gap-3">
-            <AuthorBadge onClick={onAuthorClick} buttonRef={authorBadgeRef} isNudging={authorNeedsAttention} showPulse={authorShowPulse} />
+            <AuthorBadge
+              expression={authorExpression}
+              onClick={onAuthorClick}
+              buttonRef={authorBadgeRef}
+              isNudging={authorNeedsAttention}
+              showPulse={authorShowPulse}
+            />
             <div className="flex flex-col gap-2 pt-1 max-[480px]:gap-1 max-[480px]:pt-0">
               <div className="inline-flex max-w-fit items-center gap-2 rounded-[18px] bg-[#eef0f5] px-4 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] max-[480px]:px-3 max-[480px]:py-1.5">
                 <span className="text-[16px] font-semibold tracking-[-0.03em] text-[#302f2a] max-[480px]:text-[14px]">
@@ -2101,6 +2132,9 @@ export default function App() {
     Boolean(currentTutorialStep) &&
     !canAdvanceTutorialStep;
   const shouldShowAuthorThinkingState = isAuthorPopoverLoading || isDebugAuthorPopoverThinking;
+  const authorExpression = hasStartedTutorial
+    ? guideMessage?.expression ?? currentTutorialStep?.expression ?? 'welcome'
+    : 'welcome';
   const isGenerationActive = isAwaitingResponse || Boolean(lastMessage?.isStreaming);
   const speechBubbleContentSignature = [
     currentStep,
@@ -2407,6 +2441,7 @@ export default function App() {
   const getGuideMessageForPrompt = (messageContent: string): GuideMessage | null => {
     if (currentStep === 1 && messageContent === tutorialSteps[0].examples[0]) {
       return {
+        expression: 'curious',
         body: [
           'This answer is not wrong, but it is generic because the request is broad.',
           'When your request is too open-ended, the AI makes guesses about what you want, and those guesses often do not match what you expected.'
@@ -2417,6 +2452,7 @@ export default function App() {
 
     if (currentStep === 1 && messageContent === tutorialSteps[0].examples[1]) {
       return {
+        expression: 'encouraging',
         body: [
           'This version gives the AI a clearer request: how many ideas you want, what kind of event this is, and who it is for.',
           'Once the request is clearer, the response is usually more useful and closer to what you expected.'
@@ -2427,6 +2463,7 @@ export default function App() {
 
     if (currentStep === 2 && messageContent === tutorialSteps[1].examples[0]) {
       return {
+        expression: 'curious',
         body: [
           'This prompt can produce something usable, but it still leaves the AI guessing who the message is for and what is being launched.',
           'Now compare it with the second prompt and notice how extra context changes the language and focus of the response.'
@@ -2437,6 +2474,7 @@ export default function App() {
 
     if (currentStep === 2 && messageContent === tutorialSteps[1].examples[1]) {
       return {
+        expression: 'encouraging',
         body: [
           'This version gives the AI a target audience, a product, and a problem those people already know.',
           'That extra context gives the response less room to drift and makes it easier for the AI to match the situation.'
@@ -2447,6 +2485,7 @@ export default function App() {
 
     if (currentStep === 3 && messageContent === tutorialSteps[2].examples[0]) {
       return {
+        expression: 'curious',
         body: [
           'The answer may be fine, but it is still doing extra work for you because you have to reorganize it yourself.',
           'Run the second prompt and notice how asking for a format makes the response easier to scan and use right away.'
@@ -2457,6 +2496,7 @@ export default function App() {
 
     if (currentStep === 3 && messageContent === tutorialSteps[2].examples[1]) {
       return {
+        expression: 'encouraging',
         body: [
           'This prompt asks for a structure and a target audience, so the result is easier to scan and easier to use.',
           'A small instruction about format can make a large difference in how useful the response is.'
@@ -2467,6 +2507,7 @@ export default function App() {
 
     if (currentStep === 4) {
       return {
+        expression: 'encouraging',
         body: [
           'Good. This step teaches another core AI habit: you can improve a reply by following up instead of starting over.',
           'Keep testing how words like shorter, friendlier, clearer, or more formal affect the result, then continue when you are ready.'
@@ -2477,6 +2518,7 @@ export default function App() {
 
     if (currentStep === 5) {
       return {
+        expression: 'celebrating',
         body: [
           'That final prompt pulls the main ideas together into one clear request.',
           'You have now used the core pattern for working with AI: say what you want, add context, ask for a format, and include useful limits.'
@@ -2997,6 +3039,7 @@ export default function App() {
           achievements={achievements}
           onViewAchievements={handleViewAchievements}
           authorBadgeRef={authorBadgeRef}
+          authorExpression={shouldShowAuthorThinkingState ? 'thoughtful' : authorExpression}
           authorNeedsAttention={isAuthorBadgeNudging}
           authorShowPulse={isAuthorBadgePulsing}
           className={`animate-fade-in loading-delay-300 ${tutorialTopMotionClass}`}
