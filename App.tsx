@@ -13,6 +13,8 @@ import { Button } from './components/ui/button';
 import { Card } from './components/ui/card';
 import { Textarea } from './components/ui/textarea';
 
+const isEmbedded = new URLSearchParams(window.location.search).get('embed') === 'true';
+
 const authorPortraits = {
   welcome: authorProfile,
   curious: authorCurious,
@@ -383,7 +385,7 @@ function HeaderSkeleton() {
           </div>
         </div>
         <div className="hidden items-center gap-4 max-[480px]:flex">
-          <div className="skeleton animate-shimmer rounded-full w-12 h-12" />
+          {!isEmbedded && <div className="skeleton animate-shimmer rounded-full w-12 h-12" />}
           <div className="skeleton animate-shimmer rounded-full w-24 h-24" />
         </div>
         <div className="flex items-center gap-4 max-[480px]:hidden">
@@ -611,7 +613,10 @@ function NotchedPopoverShell({
             </svg>
           )}
         </div>
-        <div className={`pointer-events-auto relative rounded-[24px] border border-[#cfd3df] bg-white p-4 shadow-[0_14px_32px_rgba(48,47,42,0.08)] ${autoWidth ? "w-max" : ""} ${className}`}>
+        <div
+          className={`pointer-events-auto relative rounded-[24px] border border-[#cfd3df] bg-white p-4 shadow-[0_14px_32px_rgba(48,47,42,0.08)] ${autoWidth ? "w-max" : ""} ${className}`}
+          style={isEmbedded && notchSide === 'top' ? { maxHeight: `calc(100dvh - ${position.top + 16}px)`, overflowY: 'auto' } : undefined}
+        >
           {children}
         </div>
       </div>
@@ -628,6 +633,7 @@ function SpeechBubble({ instruction, onNext, onClose, currentStep, totalSteps, a
   const position = useAnchoredPopoverPosition(anchorRef, {
     width: popoverWidth,
     maxWidth: popoverWidth,
+    edgePadding: isEmbedded ? 12 : 24,
     topOffset: 18,
     leftOffset: isLoading ? 0 : -42 + 150,
     autoWidth: isLoading,
@@ -653,14 +659,14 @@ function SpeechBubble({ instruction, onNext, onClose, currentStep, totalSteps, a
           </div>
         ) : (
           <>
-            <div className="space-y-7 pr-12">
+            <div className={isEmbedded ? 'space-y-4 pr-9' : 'space-y-7 pr-12'}>
               {instruction.map((paragraph) => (
                 <p key={paragraph} className="text-[16px] font-medium leading-[1.42] tracking-[-0.02em] text-[#302f2a]">
                   {paragraph}
                 </p>
               ))}
             </div>
-            <div className="mt-8 flex items-center justify-end gap-3">
+            <div className={`flex items-center justify-end gap-3 ${isEmbedded ? 'mt-5' : 'mt-8'}`}>
               <Button
                 onClick={actionMode === 'dismiss' ? onClose : onNext}
                 disabled={actionMode === 'advance' && !canAdvance}
@@ -736,6 +742,7 @@ function AvatarLogo() {
 
 interface ConversationProps {
   messages: ChatMessage[];
+  showWelcomeBesideGuide: boolean;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   inputFieldRef: React.RefObject<HTMLDivElement>;
   suggestedExamples: string[];
@@ -750,6 +757,7 @@ interface ConversationProps {
 
 function Conversation({
   messages,
+  showWelcomeBesideGuide,
   scrollContainerRef,
   inputFieldRef,
   suggestedExamples,
@@ -940,8 +948,10 @@ function Conversation({
   ]);
 
   return (
-    <div className="flex min-h-[calc(100vh-250px)] flex-col pb-8 pt-12">
-      <div className={`mx-auto flex w-full max-w-[500px] ${messages.length === 0 ? 'flex-1 items-end pb-10' : 'pb-14 pt-10'}`}>
+    <div className={isEmbedded ? "flex min-h-[calc(100dvh-220px)] flex-col py-4" : "flex min-h-[calc(100vh-250px)] flex-col pb-8 pt-12"}>
+      <div className={showWelcomeBesideGuide
+        ? "ml-[max(330px,calc(50%-160px))] hidden flex-1 items-center min-[760px]:flex"
+        : `mx-auto flex w-full max-w-[500px] ${messages.length === 0 ? 'flex-1 items-end pb-10' : 'pb-14 pt-10'}`}>
         <div className="flex max-w-[88%] items-center gap-4 pl-2 text-left">
           <div className="relative flex h-24 w-24 shrink-0 items-center justify-center rounded-full">
             <AvatarLogo />
@@ -1195,7 +1205,7 @@ function CompletionModal({ achievements, tokenCount, elapsedMinutes, onClose, on
     <div className="fixed inset-0 z-[10030] flex items-center justify-center px-8 py-10">
       <div className="absolute inset-0 bg-white/78 backdrop-blur-[8px]" />
       <div
-        className="animate-popover-enter relative w-full max-w-[760px] overflow-hidden rounded-[32px] border border-[#cfd3df] bg-white px-10 py-8 shadow-[0_24px_60px_rgba(48,47,42,0.14)]"
+        className={`animate-popover-enter relative w-full max-w-[760px] rounded-[32px] border border-[#cfd3df] bg-white px-10 py-8 shadow-[0_24px_60px_rgba(48,47,42,0.14)] ${isEmbedded ? 'max-h-full overflow-y-auto max-sm:px-4 max-sm:pt-16' : 'overflow-hidden'}`}
         style={{ transformOrigin: '50% 50%' }}
       >
         <button
@@ -1675,6 +1685,46 @@ function ViewTransitionOverlay({ mode }: { mode: Exclude<ViewTransitionMode, 'id
   );
 }
 
+function EmbedExpandControl({ className }: { className: string }) {
+  const [fullscreen, setFullscreen] = useState(Boolean(document.fullscreenElement));
+  const [canExpand, setCanExpand] = useState(document.fullscreenEnabled);
+
+  useEffect(() => {
+    const update = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', update);
+    return () => document.removeEventListener('fullscreenchange', update);
+  }, []);
+
+  if (!canExpand) {
+    return (
+      <a href={window.location.pathname} target="_blank" rel="noopener noreferrer"
+        className={className} aria-label="Open tutorial in a new tab" title="Open tutorial in a new tab">
+        <svg aria-hidden="true" className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M5 19 19 5M6 5h13v13" />
+        </svg>
+      </a>
+    );
+  }
+
+  const label = fullscreen ? 'Exit fullscreen' : 'Enter fullscreen';
+  const toggle = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      if (!document.fullscreenElement) setCanExpand(false);
+    }
+  };
+
+  return (
+    <button type="button" className={className} onClick={toggle} aria-label={label} title={label}>
+      <svg aria-hidden="true" className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d={fullscreen ? "M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6" : "M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"} />
+      </svg>
+    </button>
+  );
+}
+
 function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover, tutorialCompleted, achievements, onViewAchievements, authorBadgeRef, authorExpression, authorNeedsAttention = false, authorShowPulse = false, className = "" }: {
   authorExpression: AuthorExpression;
   onClose: () => void; 
@@ -1776,10 +1826,10 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
   }, [isHelpOpen]);
 
   return (
-    <div className={`fixed inset-x-0 top-0 px-14 pt-7 pointer-events-auto max-[480px]:px-4 max-[480px]:pt-5 ${isAchievementsOpen ? 'z-[240]' : 'z-[200]'} ${className}`}>
-      <div className="flex items-start justify-between gap-8 max-[480px]:relative">
+    <div className={`fixed inset-x-0 top-0 pointer-events-auto ${isEmbedded ? 'px-6 pt-5 max-sm:px-4' : 'px-14 pt-7 max-[480px]:px-4 max-[480px]:pt-5'} ${isAchievementsOpen ? 'z-[240]' : 'z-[200]'} ${className}`}>
+      <div className={`flex items-start justify-between max-[480px]:relative ${isEmbedded ? 'gap-2' : 'gap-8'}`}>
         <div className="flex items-start gap-7 max-[480px]:gap-4">
-          <button
+          {!isEmbedded && <button
             onClick={() => {
               onDismissAuthorPopover();
               onClose();
@@ -1790,7 +1840,7 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
             <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24">
               <path d={svgPaths.p3fd9e500} fill="currentColor" />
             </svg>
-          </button>
+          </button>}
           <div className="flex items-start gap-2 max-[480px]:gap-3">
             <AuthorBadge
               expression={authorExpression}
@@ -1818,8 +1868,8 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2 pt-2 max-[480px]:hidden">
-          <div className={`relative ${isAchievementsOpen ? 'z-[230]' : ''}`}>
+        <div className={`flex items-center gap-2 pt-2 ${isEmbedded ? 'shrink-0' : 'max-[480px]:hidden'}`}>
+          <div className={`relative ${isEmbedded ? 'max-[580px]:hidden' : ''} ${isAchievementsOpen ? 'z-[230]' : ''}`}>
             <button
               ref={achievementsTriggerRef}
               onClick={handleToggleAchievements}
@@ -1850,7 +1900,7 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
               </>
             )}
           </div>
-          <div className={`relative ${isHelpOpen ? 'z-[230]' : ''}`}>
+          <div className={`relative ${isEmbedded ? 'max-[580px]:hidden' : ''} ${isHelpOpen ? 'z-[230]' : ''}`}>
             <button
               ref={helpTriggerRef}
               onClick={handleToggleHelp}
@@ -1882,7 +1932,7 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
               setIsHelpOpen(false);
               onRestart();
             }}
-            className={circularControlClassName}
+            className={`${circularControlClassName} ${isEmbedded ? 'max-[580px]:hidden' : ''}`}
             type="button"
           >
             <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24">
@@ -1892,8 +1942,9 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
               />
             </svg>
           </button>
+          {isEmbedded && <EmbedExpandControl className={circularControlClassName} />}
         </div>
-        <div className="hidden max-[480px]:absolute max-[480px]:right-0 max-[480px]:top-0 max-[480px]:block">
+        {!isEmbedded && <div className="hidden max-[480px]:absolute max-[480px]:right-0 max-[480px]:top-0 max-[480px]:block">
           <button
             onClick={handleMobileControlsClick}
             className={circularControlClassName}
@@ -1906,7 +1957,7 @@ function FixedHeader({ onClose, onRestart, onAuthorClick, onDismissAuthorPopover
               <path d="M12 20C13.1 20 14 19.1 14 18C14 16.9 13.1 16 12 16C10.9 16 10 16.9 10 18C10 19.1 10.9 20 12 20Z" fill="currentColor" />
             </svg>
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   );
@@ -1958,7 +2009,7 @@ function InputField({ value, onChange, onSend, tokenCount, inputFieldRef, tokenI
             ref={textareaRef}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder={disabled ? "Input temporarily disabled" : "Send a message"}
+            placeholder={disabled ? (isEmbedded ? "Input disabled" : "Input temporarily disabled") : "Send a message"}
             disabled={disabled}
             rows={1}
             className={`max-h-[calc(1.5em*10+32px)] min-h-[40px] w-full border-none bg-transparent px-0 py-4 text-[16px] leading-[1.5] shadow-none placeholder:text-[#a0a0aa] focus-visible:ring-0 md:text-[16px] ${isExpanded ? 'pb-14 pr-0' : 'pr-12'} ${disabled ? 'text-[#a9abb4]' : 'text-[#302f2a]'}`}
@@ -3027,7 +3078,7 @@ export default function App() {
   );
 
   const tutorialView = (
-    <div className="relative isolate min-h-screen bg-white">
+    <div className={isEmbedded ? "relative isolate h-dvh overflow-clip bg-white" : "relative isolate min-h-screen bg-white"}>
       <Background />
       
       {/* Fixed Header - with loading animation */}
@@ -3054,15 +3105,16 @@ export default function App() {
       <div 
         ref={scrollContainerRef}
         data-scroll-container
-        className={`relative z-0 h-screen pt-[128px] ${messages.length > 0 || isAwaitingResponse ? 'overflow-y-auto' : 'overflow-y-hidden'} ${tutorialContentMotionClass}`}
+        className={`relative z-0 ${isEmbedded ? 'top-[108px] h-[calc(100dvh-108px)]' : 'h-screen pt-[128px]'} ${messages.length > 0 || isAwaitingResponse ? 'overflow-y-auto' : 'overflow-y-hidden'} ${tutorialContentMotionClass}`}
       >
-        <div className="mx-auto flex min-h-full w-full max-w-[1260px] flex-col px-8 pb-[260px]">
+        <div className={`mx-auto flex min-h-full w-full max-w-[1260px] flex-col ${isEmbedded ? 'px-5 pb-[156px]' : 'px-8 pb-[260px]'}`}>
           {!loadingState.chatArea ? (
             <ChatAreaSkeleton />
           ) : (
             <div className="animate-slide-up loading-delay-900">
               <Conversation
                 messages={messages}
+                showWelcomeBesideGuide={isEmbedded && !hasStartedTutorial && showSpeechBubble}
                 scrollContainerRef={scrollContainerRef}
                 inputFieldRef={inputFieldRef}
                 suggestedExamples={displayedPrompts}
@@ -3084,9 +3136,9 @@ export default function App() {
             </div>
           ) : (
             <>
-              <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[85] h-[220px] bg-[linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.3)_18%,rgba(255,255,255,0.68)_42%,rgba(255,255,255,0.92)_68%,rgba(255,255,255,1)_100%)]" />
+              <div className={`pointer-events-none fixed inset-x-0 bottom-0 z-[85] ${isEmbedded ? 'h-[154px]' : 'h-[220px]'} bg-[linear-gradient(180deg,rgba(255,255,255,0)_0%,rgba(255,255,255,0.3)_18%,rgba(255,255,255,0.68)_42%,rgba(255,255,255,0.92)_68%,rgba(255,255,255,1)_100%)]`} />
               {!isStreamingAutoscrollEnabled && isGenerationActive && !isGenerationAreaVisible && (
-                <div className={`fixed inset-x-0 bottom-[168px] z-[92] px-8 ${tutorialBottomMotionClass}`}>
+                <div className={`fixed inset-x-0 ${isEmbedded ? 'bottom-[130px]' : 'bottom-[168px]'} z-[92] px-8 ${tutorialBottomMotionClass}`}>
                   <div className="mx-auto flex w-full max-w-[660px] justify-center">
                     <button
                       type="button"
@@ -3109,7 +3161,7 @@ export default function App() {
                   </div>
                 </div>
               )}
-              <div className={`fixed inset-x-0 bottom-16 z-[90] px-8 ${tutorialBottomMotionClass}`}>
+              <div className={`fixed inset-x-0 z-[90] ${isEmbedded ? 'bottom-5 px-4' : 'bottom-16 px-8'} ${tutorialBottomMotionClass}`}>
                 <InputField 
                   value={inputValue}
                   onChange={setInputValue}
