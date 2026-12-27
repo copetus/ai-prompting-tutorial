@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { DotLottieReact } from "@lottiefiles/dotlottie-react";
 import svgPaths from "./imports/svg-ox7gclqi1v";
-import authorProfile from "./imports/author-profile.png";
+import authorProfile from "./imports/author-avatar.webp";
 import oreillyLogo from "./imports/logo-oreilly.svg";
 import sparkleAvatarBase from "./imports/sparkles-avatar-base.json?raw";
 import confettiAnimation from "./imports/Confetti-01.lottie?url";
@@ -441,7 +441,7 @@ function AuthorBadge({
           <img
             src={authorProfile}
             alt="Author profile"
-            className="h-full w-full scale-[0.88] object-contain"
+            className="h-full w-full object-cover"
             draggable={false}
           />
         </div>
